@@ -11,11 +11,17 @@ public partial class Shell
     string edited = "";
     string variant = "";
 
-    static ComboBox Choice(IEnumerable<string> items, string value, int width = 185)
+    static ComboBox Choice(
+        IEnumerable<string> items,
+        string value,
+        int width = 185,
+        Func<string, string>? label = null
+    )
     {
         var options = items.Prepend(value).Distinct().ToArray();
         return new ComboBox
         {
+            ItemTemplate = L.Template(label ?? L.T),
             ItemsSource = options,
             SelectedIndex = 0,
             Width = width,
@@ -76,7 +82,7 @@ public partial class Shell
     {
         return Row(
             Modes
-                .Roles.Select(x => Btn((editRole == x.Key ? "✓ " : "") + x.Value, () =>
+                .Roles.Select(x => Btn((editRole == x.Key ? "✓ " : "") + L.T(x.Value), () =>
                     {
                         editRole = x.Key;
                         edited = variant = "";
@@ -95,7 +101,7 @@ public partial class Shell
         var data = Reference.Current;
         var gear = session.Current.Gear ?? Inventory.Empty;
         var heroes = Catalog.Heroes.Values.Select(v => v[0]).Order().ToArray();
-        var search = Input("Find champion");
+        var search = Input(L.T("Find champion"));
         var champ = Picker(edited == "" ? null : edited);
         var bans = p.RoleBans.GetValueOrDefault(editRole, []).ToList();
         var ban = Picker();
@@ -107,21 +113,29 @@ public partial class Shell
         }
         Add(
             Text(
-                "Editing   /   "
+                L.T("Editing   /   ")
                     + p.Name
-                    + "      ·      Live   /   "
-                    + (prefs.Streamer ? "Hidden" : prefs.Select(session.Current).Name),
+                    + "  ·  "
+                    + L.T("Live")
+                    + " / "
+                    + (prefs.Streamer ? L.T("Hidden") : prefs.Select(session.Current).Name),
                 16
             ),
             RoleTabs(),
             Text(
-                "Empty role tabs use Fallback. Your first saved variant for each champion is the live default.",
+                L.T(
+                    "Empty role tabs use Fallback. Your first saved variant for each champion is the live default."
+                ),
                 13
             ),
-            Card(
-                Text("Ban priority", 17),
-                Text(bans.Count > 0 ? Ordered(bans.ToArray()) : "Default   ·   " + p.Bans),
-                Row(ban, Btn("Add ban", () =>
+            Fold(
+                "Ban priority",
+                Text(
+                    bans.Count > 0
+                        ? Ordered(bans.Select(L.Hero).ToArray())
+                        : L.T("Default   ·   ") + L.Team(p.Bans)
+                ),
+                Row(ban, Btn(L.T("Add ban"), () =>
                     {
                         var n = Chosen(ban);
                         if (n != "" && !bans.Contains(n))
@@ -129,7 +143,7 @@ public partial class Shell
                             bans.Add(n);
                             Bans();
                         }
-                    }), Btn("Undo last", () =>
+                    }), Btn(L.T("Undo last"), () =>
                     {
                         if (bans.Count > 0)
                         {
@@ -151,15 +165,18 @@ public partial class Shell
             var c = variants.FirstOrDefault(x => x.Variant == variant)
                 ?? variants.FirstOrDefault()
                 ?? new Loadout(hero);
-            var title = Input("Variant", c.Variant);
-            var conditions = Input("When to use", c.Conditions, 340);
+            var title = Input(L.T("Variant"), c.Variant);
+            var conditions = Input(L.T("When to use"), c.Conditions, 340);
             var tier = Choice(["S+", "S", "A", "B", "C", "D"], c.Tier, 95);
             var runes = gear.Pages.ToDictionary(x => x.Key, x => x.Value + " · " + x.Key);
             runes[0] = c.RuneId == 0 && c.Runes != "" ? c.Runes : "No preference";
             if (c.RuneId != 0)
                 runes.TryAdd(c.RuneId, c.Runes + " · " + c.RuneId);
             var rune = Choice(runes.Values, runes[c.RuneId], 245);
-            var spells = data.Spells.ToDictionary(x => x.Key, x => x.Value[0] + " · " + x.Key);
+            var spells = data.Spells.ToDictionary(
+                x => x.Key,
+                x => L.Game("summoner", x.Key, x.Value[0]) + " · " + x.Key
+            );
             spells[0] = "No preference";
             ComboBox Spell(int slot) =>
                 Choice(spells.Values, spells.GetValueOrDefault(slot, spells[0]));
@@ -180,7 +197,12 @@ public partial class Shell
             var skin = c.SkinId;
             var gallery = Row();
             var selected = Text(
-                "Skin   /   " + (skin == 0 ? c.Skin : data.Skins.GetValueOrDefault(skin, c.Skin))
+                L.T("Skin   /   ")
+                    + (
+                        skin == 0
+                            ? c.Skin
+                            : L.Game("skin", skin, data.Skins.GetValueOrDefault(skin, c.Skin))
+                    )
             );
             foreach (
                 var kv in data.Skins.Where(x =>
@@ -197,16 +219,16 @@ public partial class Shell
                             112,
                             70
                         ),
-                        Btn(kv.Value, () =>
+                        Btn(L.Game("skin", kv.Key, kv.Value), () =>
                         {
                             skin = kv.Key;
-                            selected.Text = "Skin   /   " + kv.Value;
+                            selected.Text = L.T("Skin   /   ") + L.Game("skin", kv.Key, kv.Value);
                         })
                     )
                 );
             }
-            var build = Input("Build notes", c.Build, 345);
-            var combo = Input("Augment notes", c.Combos, 345);
+            var build = Input(L.T("Build notes"), c.Build, 345);
+            var combo = Input(L.T("Augment notes"), c.Combos, 345);
             var items = (c.Items ?? []).ToList();
             var augments = (c.Augments ?? []).ToList();
             var chosenItems = Row();
@@ -217,14 +239,14 @@ public partial class Shell
                 chosenEffects.Children.Clear();
                 foreach (var i in items)
                     chosenItems.Children.Add(
-                        Col(Art(Cdn("item/" + i), 35), Btn(data.Item(i) + " ×", () =>
+                        Col(Art(Cdn("item/" + i), 35), Btn(L.Item(i) + " ×", () =>
                             {
                                 items.Remove(i);
                                 Render();
                             }))
                     );
                 foreach (var a in augments)
-                    chosenEffects.Children.Add(Btn(a + " ×", () =>
+                    chosenEffects.Children.Add(Btn(L.Aug(a) + " ×", () =>
                         {
                             augments.Remove(a);
                             Render();
@@ -233,16 +255,21 @@ public partial class Shell
             Render();
             Control Search(string hint, string[] options, Action<string> push)
             {
-                var box = Input(hint);
-                var select = Choice(options, options.First(), 255);
+                var box = Input(L.T(hint));
+                var select = Choice(options, options.First(), 255, L.Aug);
                 box.TextChanged += (_, _) =>
                 {
                     select.ItemsSource = options
-                        .Where(x => x.Contains(Val(box), StringComparison.OrdinalIgnoreCase))
+                        .Where(x =>
+                            (x + " " + L.Aug(x)).Contains(
+                                Val(box),
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         .ToArray();
                     select.SelectedIndex = select.ItemCount > 0 ? 0 : -1;
                 };
-                return Row(box, select, Btn("Add", () =>
+                return Row(box, select, Btn(L.T("Add"), () =>
                     {
                         if (Chosen(select) != "")
                         {
@@ -251,13 +278,13 @@ public partial class Shell
                         }
                     }));
             }
-            var labels = data.Items.ToDictionary(x => x.Value + " · " + x.Key, x => x.Key);
+            var labels = data.Items.ToDictionary(x => L.Item(x.Key) + " · " + x.Key, x => x.Key);
             void Commit()
             {
                 var n = Val(title);
                 if (n == "" || SpellId(d) > 0 && SpellId(d) == SpellId(f))
                 {
-                    notice.Text = "Name the variant and choose distinct spells";
+                    notice.Text = L.T("Name the variant and choose distinct spells");
                     return;
                 }
                 var page = runes.First(x => x.Value == Chosen(rune)).Key;
@@ -297,7 +324,7 @@ public partial class Shell
             }
             editor.Children.Add(
                 Card(
-                    Row(Art(Face(hero), 55), Text(hero, 21), tier),
+                    Row(Art(Face(hero), 55), Text(L.Hero(hero), 21), tier),
                     Row(
                         variants
                             .Select(x => Btn(x.Variant, () =>
@@ -308,48 +335,49 @@ public partial class Shell
                             .ToArray()
                     ),
                     Text(
-                        "Use a new variant name to save another setup. Existing names update in place.",
+                        L.T(
+                            "Use a new variant name to save another setup. Existing names update in place."
+                        ),
                         13
                     ),
                     Row(title, conditions),
                     Row(
-                        Col(Text("Rune page"), rune),
+                        Col(Text(L.T("Rune page")), rune),
                         Col(Text("D"), d),
                         Col(Text("F"), f),
                         spellIcons
                     ),
                     Text(
-                        "Live inventory   ·   "
+                        L.T("Live inventory   ·   ")
                             + gear.Pages.Count
-                            + " pages   ·   "
+                            + " "
+                            + L.T("pages")
+                            + " · "
                             + gear.Skins.Count
-                            + " skins reported. Reopen after connecting. Legacy reminders: "
+                            + " "
+                            + L.T("skins reported. Reopen after connecting. Legacy reminders:")
+                            + " "
                             + string.Join(
                                 " / ",
                                 new[] { c.Runes, c.Spells, c.Skin }.Where(x => x != "")
                             ),
                         13
                     ),
-                    Row(selected, Btn("Clear skin", () =>
+                    Fold("Skin", Row(selected, Btn(L.T("Clear skin"), () =>
+                            {
+                                skin = 0;
+                                selected.Text = L.T("No preference");
+                            })), gallery),
+                    Fold("Build & augments", Search("Find item", labels.Keys.Order().ToArray(), s =>
                         {
-                            skin = 0;
-                            selected.Text = "No preference";
-                        })),
-                    gallery,
-                    Search("Find item", labels.Keys.Order().ToArray(), s =>
-                    {
-                        if (items.Count < 6)
-                            items.Add(labels[s]);
-                    }),
-                    chosenItems,
-                    Search("Find augment", data.Effects.Keys.Order().ToArray(), s =>
-                    {
-                        if (!augments.Contains(s))
-                            augments.Add(s);
-                    }),
-                    chosenEffects,
-                    Row(build, combo),
-                    Btn("Save champion", Commit)
+                            if (items.Count < 6)
+                                items.Add(labels[s]);
+                        }), chosenItems, Search("Find augment", data.Effects.Keys.Order().ToArray(), s =>
+                        {
+                            if (!augments.Contains(s))
+                                augments.Add(s);
+                        }), chosenEffects, Row(build, combo)),
+                    Btn(L.T("Save champion"), Commit)
                 )
             );
         }
@@ -358,14 +386,58 @@ public partial class Shell
             variant = "";
             Load();
         };
+        var galleryPanel = Row();
+        var browse = Fold(
+            "Browse champions",
+            new ScrollViewer { MaxHeight = 228, Content = galleryPanel }
+        );
+        champ.SelectionChanged += (_, _) =>
+        {
+            if (champ.SelectedIndex >= 0)
+                browse.IsExpanded = false;
+        };
+        void Browse()
+        {
+            galleryPanel.Children.Clear();
+            if (!browse.IsExpanded)
+                return;
+            foreach (var n in champ.ItemsSource!.Cast<string>())
+            {
+                var b = Btn(n, () => champ.SelectedItem = n);
+                var portrait = Art(Face(n), 52);
+                var initial = Text(L.Hero(n)[..1], 22);
+                initial.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+                initial.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+                portrait.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == Image.SourceProperty)
+                        initial.IsVisible = portrait.Source == null;
+                };
+                b.Content = Col(new Grid { Children = { initial, portrait } }, Text(L.Hero(n), 12));
+                b.Width = 98;
+                b.Padding = new(5);
+                b.Margin = new(3);
+                b.HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center;
+                galleryPanel.Children.Add(b);
+            }
+        }
+        browse.Expanded += (_, _) => Browse();
         search.TextChanged += (_, _) =>
         {
             champ.ItemsSource = heroes
-                .Where(x => x.Contains(Val(search), StringComparison.OrdinalIgnoreCase))
+                .Where(n =>
+                    (n + " " + L.Hero(n)).Contains(Val(search), StringComparison.OrdinalIgnoreCase)
+                )
                 .ToArray();
-            champ.SelectedIndex = champ.ItemCount > 0 ? 0 : -1;
+            champ.SelectedIndex = -1;
+            if (browse.IsExpanded)
+                Browse();
+            else
+                browse.IsExpanded = true;
         };
-        Add(Row(search, champ), editor, Text("Priority   /   drag or use arrows", 16));
+        Add(Row(search, champ), browse, editor, Text(L.T("Priority   /   drag or use arrows"), 16));
+        if (list.Count == 0 && edited == "")
+            browse.IsExpanded = true;
         Load();
         var cards = Col();
         Add(cards);
@@ -392,17 +464,25 @@ public partial class Shell
             };
             cards.Children.Add(
                 Card(
-                    Row(handle, Art(Face(x.Champion), 36), Btn(x.Champion + " · " + x.Variant, () =>
+                    Row(
+                        handle,
+                        Art(Face(x.Champion), 36),
+                        Btn(L.Hero(x.Champion) + " · " + x.Variant, () =>
                         {
                             edited = x.Champion;
                             variant = x.Variant;
                             Navigate(section);
-                        }), Text(x.Tier), Btn("↑", () => Move(i, i - 1)), Btn("↓", () => Move(i, i + 1)), Btn("Remove", () =>
+                        }),
+                        Text(x.Tier),
+                        Btn("↑", () => Move(i, i - 1)),
+                        Btn("↓", () => Move(i, i + 1)),
+                        Btn(L.T("Remove"), () =>
                         {
                             list.Remove(x);
                             Save();
                             Navigate(section);
-                        })),
+                        })
+                    ),
                     Text(
                         string.Join(
                             "  ·  ",
@@ -410,8 +490,8 @@ public partial class Shell
                             {
                                 x.Conditions,
                                 x.Runes,
-                                x.Spells,
-                                x.Skin,
+                                x.D + x.F == 0 ? x.Spells : L.Spell(x.D) + " / " + L.Spell(x.F),
+                                L.Game("skin", x.SkinId, x.Skin),
                                 x.Build,
                                 x.Combos,
                             }.Where(y => y != "")

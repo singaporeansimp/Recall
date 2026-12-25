@@ -34,12 +34,14 @@ public static class Catalog
     {
         var tags = team.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(Tags).ToArray();
         if (tags.Length == 0)
-            return "Waiting for team picks";
-        var groups = tags.SelectMany(x => x).GroupBy(x => x).Select(g => $"{g.Count()} {g.Key}");
+            return L.T("Waiting for team picks");
+        var groups = tags.SelectMany(x => x)
+            .GroupBy(x => x)
+            .Select(g => $"{g.Count()} {L.T(g.Key)}");
         int magic = tags.Count(x => x.FirstOrDefault() == "Mage"),
             physical = tags.Count(x => x.FirstOrDefault() == "Marksman");
         return string.Join("  ·  ", groups)
-            + $"\nRole proxy only    {physical} physical  /  {magic} magic  /  {tags.Length - magic - physical} unclassified";
+            + $"\n{L.T("Role proxy only")}    {physical} {L.T("physical")}  /  {magic} {L.T("magic")}  /  {tags.Length - magic - physical} {L.T("unclassified")}";
     }
 
     public static string Guide(string tag) =>
@@ -304,7 +306,7 @@ public sealed class Session(Journal journal, Preferences? settings = null)
     {
         var games = entries.Where(x => x.Result is "Win" or "Loss").ToList();
         int w = games.Count(x => x.Result == "Win");
-        return $"{w} W   {games.Count - w} L"
+        return $"{w} {L.T("W")}   {games.Count - w} {L.T("L")}"
             + (games.Count > 0 ? $"    {100 * w / games.Count}%" : "");
     }
 

@@ -80,7 +80,7 @@ public partial class Shell
             .ToList();
         var coverage =
             observed.Count == 0
-                ? "Waiting for confirmed pickable lists"
+                ? L.T("Waiting for confirmed pickable lists")
                 : string.Join(
                     "   ·   ",
                     Enumerable
@@ -97,20 +97,20 @@ public partial class Shell
         var recent = session.Recent.Where(x => x.Lp != null).ToList();
         Add(
             Card(
-                Text("Draft coverage", 18),
+                Text(L.T("Draft coverage"), 18),
                 Text(coverage),
                 Text(
-                    "Frequent bans   "
-                        + string.Join(" · ", bans.Select(g => g.Key + " ×" + g.Count()))
+                    L.T("Frequent bans   ")
+                        + string.Join(" · ", bans.Select(g => L.Hero(g.Key) + " ×" + g.Count()))
                 ),
                 Text(
-                    "Queue by mode   "
+                    L.T("Queue by mode   ")
                         + string.Join(
                             " · ",
                             timed
                                 .GroupBy(x => x.QueueId)
                                 .Select(g =>
-                                    Modes.Label(g.Key)
+                                    L.T(Modes.Label(g.Key))
                                     + " "
                                     + g.Average(x => x.Queue).ToString("0")
                                     + "s"
@@ -119,18 +119,18 @@ public partial class Shell
                 ),
                 Text(
                     assigned.Count == 0
-                        ? "Assignment type unavailable"
+                        ? L.T("Assignment type unavailable")
                         : string.Join(
                             " · ",
                             assigned
                                 .GroupBy(x => x.Assignment)
-                                .Select(g => g.Key + " " + g.Count() + "/" + assigned.Count)
+                                .Select(g => L.T(g.Key) + " " + g.Count() + "/" + assigned.Count)
                         )
                 ),
                 Text(
                     recent.Count == 0 || accountView != session.Current.Account
-                        ? "Session LP/hour unavailable"
-                        : $"LP/hour since launch   {recent.Sum(x => x.Lp) / Math.Max(.0167, (DateTime.Now - session.Start).TotalHours):0.0}"
+                        ? L.T("Session LP/hour unavailable")
+                        : $"{L.T("LP/hour since launch")}   {recent.Sum(x => x.Lp) / Math.Max(.0167, (DateTime.Now - session.Start).TotalHours):0.0}"
                 )
             )
         );
@@ -140,7 +140,7 @@ public partial class Shell
         if (aug.Any())
             Add(
                 Card(
-                    Text("Augment results", 18),
+                    Text(L.T("Augment results"), 18),
                     Text(
                         string.Join(
                             "\n",
@@ -150,7 +150,7 @@ public partial class Shell
                                     var recorded = g.Select(x => x.Game.Stats!)
                                         .Where(s => s.Seconds > 0)
                                         .ToArray();
-                                    return g.Key
+                                    return L.Aug(g.Key)
                                         + "    "
                                         + Session.Score(g.Select(x => x.Game))
                                         + (
@@ -167,47 +167,47 @@ public partial class Shell
         var afterLoss = ordered.Where(
             (x, i) => i >= 2 && ordered[i - 1].Result == "Loss" && ordered[i - 2].Result == "Loss"
         );
-        Add(Text("After two losses   " + Session.Score(afterLoss)));
+        Add(Text(L.T("After two losses   ") + Session.Score(afterLoss)));
         void Annotate(Entry entry)
         {
             var stats = entry.Stats ?? new GameDetails();
-            var notes = Input("Notes", stats.Notes, 340);
-            var duo = Input("Duo partner", stats.Duo);
+            var notes = Input(L.T("Notes"), stats.Notes, 340);
+            var duo = Input(L.T("Duo partner"), stats.Duo);
             var augments = (stats.Augments ?? []).ToList();
-            var chosen = Text(Ordered(augments.ToArray()));
-            var picker = Choice(data.Effects.Keys.Order(), data.Effects.Keys.First(), 245);
-            var lp = Input("LP", entry.Lp?.ToString(), 105);
+            var chosen = Text(Ordered(augments.Select(L.Aug).ToArray()));
+            var picker = Choice(data.Effects.Keys.Order(), data.Effects.Keys.First(), 245, L.Aug);
+            var lp = Input(L.T("LP"), entry.Lp?.ToString(), 105);
             var view = new Window
             {
-                Title = entry.Champion + "  /  Match notes",
+                Title = L.Hero(entry.Champion) + "  /  " + L.T("Match notes"),
                 Width = 700,
                 Height = 480,
             };
             view.Content = new ScrollViewer
             {
                 Content = Card(
-                    Text(entry.Champion + "   " + entry.Result, 21),
+                    Text(L.Hero(entry.Champion) + "   " + L.T(entry.Result), 21),
                     Text(stats.Line),
-                    Text(Ordered((stats.Items ?? []).Select(data.Item).ToArray())),
+                    Text(Ordered((stats.Items ?? []).Select(L.Item).ToArray())),
                     Text(stats.Runes + "    " + stats.Spells),
                     Row(notes, duo, lp),
                     chosen,
-                    Row(picker, Btn("Add", () =>
+                    Row(picker, Btn(L.T("Add"), () =>
                         {
                             if (!augments.Contains(Chosen(picker)))
                                 augments.Add(Chosen(picker));
-                            chosen.Text = Ordered(augments.ToArray());
-                        }), Btn("Undo", () =>
+                            chosen.Text = Ordered(augments.Select(L.Aug).ToArray());
+                        }), Btn(L.T("Undo"), () =>
                         {
                             if (augments.Count > 0)
                                 augments.RemoveAt(augments.Count - 1);
-                            chosen.Text = Ordered(augments.ToArray());
+                            chosen.Text = Ordered(augments.Select(L.Aug).ToArray());
                         })),
-                    Btn("Save match", () =>
+                    Btn(L.T("Save match"), () =>
                     {
                         if (Val(lp) != "" && !int.TryParse(Val(lp), out _))
                         {
-                            notice.Text = "Enter signed LP";
+                            notice.Text = L.T("Enter signed LP");
                             return;
                         }
                         session.Edit(
@@ -229,12 +229,14 @@ public partial class Shell
             };
             view.Show(this);
         }
-        Add(Text("Match details   /   recent 50", 18));
+        Add(Text(L.T("Match details   /   recent 50"), 18));
         foreach (var game in games.Take(50))
             Add(
                 Row(
-                    Btn($"{game.Time:g}   {game.Champion}   {game.Result}", () => Annotate(game)),
-                    Text(game.Stats?.Line ?? "Details unavailable", 13)
+                    Btn($"{game.Time:g}   {L.Hero(game.Champion)}   {L.T(game.Result)}", () =>
+                        Annotate(game)
+                    ),
+                    Text(game.Stats?.Line ?? L.T("Details unavailable"), 13)
                 )
             );
     }

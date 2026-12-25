@@ -19,7 +19,7 @@ public partial class Shell : Window
     readonly Preferences prefs;
     public readonly ReadyGate Gate = new();
     readonly StackPanel page = new() { Spacing = 15, Margin = new(32, 25) };
-    readonly StackPanel nav = new() { Spacing = 7, Margin = new(18, 24) };
+    readonly StackPanel nav = new() { Spacing = 2, Margin = new(16, 19) };
     readonly TextBlock status = Text("", 14),
         notice = Text("", 13),
         phase = Text("", 32),
@@ -28,11 +28,7 @@ public partial class Shell : Window
         summary = Text("", 19),
         bench = Text(""),
         active = Text("");
-    readonly ToggleSwitch auto = new()
-    {
-        OnContent = "Auto-accept on",
-        OffContent = "Auto-accept off",
-    };
+    readonly ToggleSwitch auto = new();
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
     string section = "Overview";
     string lastBench = "";
@@ -71,9 +67,11 @@ public partial class Shell : Window
         new()
         {
             Child = Col(controls),
-            Background = Brush.Parse("#147994BD"),
+            Background = Brush.Parse("#207899A7"),
             Padding = new(20),
-            CornerRadius = new(14),
+            CornerRadius = new(4),
+            BorderBrush = Brush.Parse("#667D7556"),
+            BorderThickness = new(1),
         };
 
     static TextBox Input(string hint, string? val = "", int width = 185) =>
@@ -92,7 +90,9 @@ public partial class Shell : Window
         {
             Content = label,
             Padding = new(14, 9),
-            CornerRadius = new(7),
+            CornerRadius = new(3),
+            BorderBrush = Brush.Parse("#A48C5D"),
+            Background = Brush.Parse("#237AA3A9"),
         };
         b.Click += (_, _) =>
         {
@@ -117,12 +117,14 @@ public partial class Shell : Window
     public Shell(Store data)
     {
         store = data;
+        FontFamily = new FontFamily("Segoe UI, Microsoft YaHei UI, DejaVu Sans, Noto Sans CJK SC");
         prefs = store.Open();
+        L.Use(prefs.Language);
         Reference.Load(store);
         Gate.Policy = prefs.Rules;
         journal = new(store.PathFor("history.sqlite"));
         session = new(journal, prefs);
-        Title = "Recall  /  League companion";
+
         Width = 1080;
         Height = 765;
         MinWidth = 860;
@@ -135,33 +137,7 @@ public partial class Shell : Window
             prefs.AutoAccept = Gate.Enabled && !prefs.Rules.Once && prefs.Rules.Minutes == 0;
             Save();
         };
-        var brand = Text("R E C A L L", 23);
-        brand.Foreground = mint;
-        nav.Children.Add(brand);
-        nav.Children.Add(status);
-        nav.Children.Add(auto);
-        foreach (
-            var item in new[]
-            {
-                "Overview",
-                "Ready checks",
-                "Live draft",
-                "Profiles",
-                "Champion pool",
-                "Mayhem",
-                "Tier list",
-                "Diagnostics",
-                "Statistics",
-                "Notifications",
-                "Stream & settings",
-            }
-        )
-        {
-            var b = Btn(item, () => Navigate(item));
-            b.HorizontalAlignment = HorizontalAlignment.Stretch;
-            nav.Children.Add(b);
-        }
-        nav.Children.Add(notice);
+        Rail();
         var rail = new Border
         {
             Child = new ThemeVariantScope
@@ -169,13 +145,16 @@ public partial class Shell : Window
                 Child = new ScrollViewer { Content = nav },
                 RequestedThemeVariant = ThemeVariant.Dark,
             },
-            Background = Brush.Parse("#171F31"),
-            Width = 222,
+            Background = Brush.Parse("#06111C"),
+            Width = 236,
+            BorderThickness = new(0, 0, 1, 0),
+            BorderBrush = Brush.Parse("#66563F"),
         };
         var root = new DockPanel();
         DockPanel.SetDock(rail, Dock.Left);
         root.Children.Add(rail);
-        root.Children.Add(new ScrollViewer { Content = page });
+        scroll.Content = page;
+        root.Children.Add(scroll);
         Content = desktopRoot = new LayoutTransformControl { Child = root };
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "overlay.html"),
@@ -183,7 +162,7 @@ public partial class Shell : Window
             true
         );
         Alerts.WriteOverlay(store, prefs, session);
-        notice.Text = store.Warning;
+        notice.Text = L.T(store.Warning);
         Navigate("Overview");
         Draw();
         clock.Tick += (_, _) =>
@@ -207,7 +186,7 @@ public partial class Shell : Window
     void ApplyTheme()
     {
         RequestedThemeVariant = prefs.Light ? ThemeVariant.Light : ThemeVariant.Dark;
-        Background = Brush.Parse(prefs.Light ? "#F4F7FB" : "#0E1421");
+        Background = Brush.Parse(prefs.Light ? "#F4F7FB" : "#091929");
     }
 
     public void Toggle() => auto.IsChecked = !Gate.Enabled;
@@ -223,7 +202,7 @@ public partial class Shell : Window
 
     public void Report(Exception e)
     {
-        notice.Text = "Action failed · " + e.GetType().Name;
+        notice.Text = L.T("Action failed · ") + e.GetType().Name;
         LogHealth(session.Current, e.GetType().Name);
     }
 
@@ -234,7 +213,7 @@ public partial class Shell : Window
             Gate.Policy = prefs.Rules;
             prefs.AutoAccept = Gate.Enabled && !prefs.Rules.Once && prefs.Rules.Minutes == 0;
             store.Save(prefs);
-            notice.Text = "Settings saved";
+            notice.Text = L.T("Settings saved");
             Alerts.WriteOverlay(store, prefs, session);
             Draw();
         }
@@ -248,9 +227,10 @@ public partial class Shell : Window
     {
         var f = session.Current;
         var p = prefs.Select(f).Live(f.Role);
-        status.Text = f.Phase + "   /   " + (Gate.Enabled ? Gate.State : Gate.Paused ?? "Off");
+        status.Text =
+            L.Event(f.Phase) + "   /   " + L.T(Gate.Enabled ? Gate.State : Gate.Paused ?? "Off");
         phase.Text =
-            f.Phase
+            L.Event(f.Phase)
             + (
                 session.Queued != null
                     ? $"    {session.Elapsed / 60:00}:{session.Elapsed % 60:00}"
@@ -260,45 +240,79 @@ public partial class Shell : Window
             "   ·   ",
             new[]
             {
-                f.Mode,
-                f.Role,
-                f.Champion,
+                L.T(f.Queue == "" ? f.Mode : Modes.Names.GetValueOrDefault(f.Queue, f.Mode)),
+                L.Role(f.Role),
+                L.Hero(f.Champion),
                 prefs.Streamer ? "" : f.Account,
-                prefs.Streamer ? "" : f.Rank,
+                prefs.Streamer ? "" : L.Rank(f.Rank),
             }.Where(x => x != "")
         );
         active.Text =
-            (prefs.Streamer ? "Profile hidden" : p.Name)
+            (prefs.Streamer ? L.T("Profile hidden") : p.Name)
             + "\n"
             + (
                 p.Pool.Count == 0
-                    ? "Add champions in Champion pool"
-                    : string.Join("   →   ", p.Pool.Select(c => c.Champion))
+                    ? L.T("Add champions in Champion pool")
+                    : string.Join(
+                        "   →   ",
+                        p.Pool.Select(c => L.Hero(c.Champion)).Distinct().Take(5)
+                    )
             )
-            + (p.Bans != "" ? "\nBans   " + p.Bans : "");
+            + (p.Bans != "" ? "\n" + L.T("Bans") + "   " + L.Team(p.Bans) : "");
         if (p.Pool.Find(c => c.Champion == f.Champion) is { } pick)
             active.Text +=
                 "\n"
                 + string.Join(
                     "  ·  ",
-                    new[] { pick.Variant, pick.Runes, pick.Spells, pick.Skin, pick.Build }.Where(
-                        x => x != ""
-                    )
+                    new[]
+                    {
+                        pick.Variant,
+                        pick.Runes,
+                        pick.D + pick.F == 0
+                            ? pick.Spells
+                            : L.Spell(pick.D) + " / " + L.Spell(pick.F),
+                        L.Game("skin", pick.SkinId, pick.Skin),
+                        pick.Build,
+                    }.Where(x => x != "")
                 );
+        if (section == "Overview")
+        {
+            lineup.IsVisible = f.Team != "" || f.Bench != "";
+            var heroes = p.Pool.Select(c => c.Champion).Distinct().Take(5).ToArray();
+            var key = string.Join(",", heroes);
+            if (key != portraitKey)
+            {
+                portraitKey = key;
+                portraits.Children.Clear();
+                foreach (var hero in heroes)
+                {
+                    var image = Art(Face(hero), 44);
+                    image.Margin = new(0, 0, 6, 0);
+                    ToolTip.SetTip(image, L.Hero(hero));
+                    portraits.Children.Add(image);
+                }
+            }
+        }
         team.Text =
-            f.Team == "" ? "Waiting for picks" : f.Team + "\n" + Catalog.Composition(f.Team);
+            f.Team == ""
+                ? L.T("Waiting for picks")
+                : L.Team(f.Team) + "\n" + Catalog.Composition(f.Team);
         bench.Text =
             f.Bench == ""
-                ? "No bench available"
+                ? L.T("No bench available")
                 : string.Join(
                     "    ",
-                    f.Bench.Split(", ").Select(n => p.Pool.Any(c => c.Champion == n) ? "★ " + n : n)
+                    f.Bench.Split(", ")
+                        .Select(n =>
+                            p.Pool.Any(c => c.Champion == n) ? "★ " + L.Hero(n) : L.Hero(n)
+                        )
                 );
         summary.Text =
             Session.Score(session.Recent)
             + "     /     "
             + session.Recent.Count(x => x.Result == "Dodge")
-            + " dodges";
+            + " "
+            + L.T("dodges");
     }
 
     string lastNotice = "";
@@ -313,7 +327,7 @@ public partial class Shell : Window
         OnUpdate(prev, f, events);
         if (note != "")
         {
-            notice.Text = note;
+            notice.Text = L.Event(note);
             if (note != lastNotice && f.Phase == "ReadyCheck")
                 events.Add(note);
             lastNotice = note;
@@ -338,7 +352,7 @@ public partial class Shell : Window
         {
             SendLocal(message);
             if (prefs.Remote)
-                await Alerts.Send(message);
+                await Alerts.Send(L.Event(message));
         }
         catch (Exception e)
         {
@@ -350,26 +364,29 @@ public partial class Shell : Window
     {
         section = name;
         foreach (var b in nav.Children.OfType<Button>())
-            b.Background = Brush.Parse(b.Content?.ToString() == name ? "#295450" : "#00171F31");
+        {
+            bool selected = b.Tag?.ToString() == name;
+            b.Background = Brush.Parse(selected ? "#18404A" : "#00000000");
+            b.BorderBrush = selected ? gold : Brushes.Transparent;
+            b.Foreground = selected ? Brushes.White : Brush.Parse("#C3CCDA");
+        }
+        scroll.Offset = default;
         // Detach reusable live labels before changing views.
         foreach (var t in new[] { phase, details, summary, active, team, bench })
             if (t.Parent is Panel parent)
                 parent.Children.Remove(t);
         page.Children.Clear();
-        Add(Text(name, 28));
+        var title = Text(L.T(name), 28);
+        title.FontFamily = new FontFamily(
+            "Georgia, Microsoft YaHei UI, DejaVu Serif, Noto Sans CJK SC"
+        );
+        if (!prefs.Light)
+            title.Foreground = gold;
+        Add(title);
         switch (name)
         {
             case "Overview":
-                Add(
-                    Card(Text("CLIENT   /   LIVE", 12), phase, details),
-                    Card(Text("THIS SESSION", 12), summary),
-                    Card(Text("ACTIVE PROFILE", 12), active),
-                    Card(Text("YOUR TEAM", 12), team, Text("BENCH", 12), bench),
-                    Text(
-                        "Choose queue and party filters under Ready checks. Pick and ban decisions stay in League.",
-                        13
-                    )
-                );
+                Dashboard();
                 break;
             case "Ready checks":
                 ReadySettings();
@@ -423,7 +440,7 @@ public partial class Shell : Window
     {
         Add(
             Check(
-                "Match account, queue and assigned position automatically",
+                L.T("Match account, queue and assigned position automatically"),
                 prefs.MatchProfile,
                 b => prefs.MatchProfile = b
             )
@@ -433,11 +450,13 @@ public partial class Shell : Window
         if (!modes.ContainsKey(p.Queue))
             modes[p.Queue] = p.Queue;
         var queue = Choice(modes.Values, modes[p.Queue]);
-        var queueSearch = Input("Filter queues");
+        var queueSearch = Input(L.T("Filter queues"));
         queueSearch.TextChanged += (_, _) =>
         {
             queue.ItemsSource = modes
-                .Values.Where(v => v.Contains(Val(queueSearch), StringComparison.OrdinalIgnoreCase))
+                .Values.Where(v =>
+                    L.T(v).Contains(Val(queueSearch), StringComparison.OrdinalIgnoreCase)
+                )
                 .ToArray();
             queue.SelectedIndex = queue.ItemCount > 0 ? 0 : -1;
         };
@@ -448,20 +467,26 @@ public partial class Shell : Window
         var role = Choice(roles.Values, roles[p.Role]);
         var known = Choice(
             prefs.Accounts.Append("Shared").Distinct(),
-            p.Account == "" ? "Shared" : p.Account
+            p.Account == "" ? "Shared" : p.Account,
+            185,
+            v => v == "Shared" ? L.T(v) : v
         );
-        TextBox name = Input("Profile name", p.Name),
-            account = Input("Game name#tag", p.Account),
-            bans = Input("Bans", p.Bans, 320);
+        TextBox name = Input(L.T("Profile name"), p.Name),
+            account = Input(L.T("Game name#tag"), p.Account),
+            bans = Input(L.T("Bans"), p.Bans, 320);
         known.SelectionChanged += (_, _) =>
             account.Text = Chosen(known) == "Shared" ? "" : Chosen(known);
-        var alerts = new CheckBox { Content = "Alerts for this profile", IsChecked = p.Alerts };
+        var alerts = new CheckBox
+        {
+            Content = L.T("Alerts for this profile"),
+            IsChecked = p.Alerts,
+        };
         void Commit(bool copy)
         {
             string n = Val(name);
             if (queue.SelectedIndex < 0)
             {
-                notice.Text = "Select a queue";
+                notice.Text = L.T("Select a queue");
                 return;
             }
             if (
@@ -471,7 +496,7 @@ public partial class Shell : Window
                 )
             )
             {
-                notice.Text = "Enter a unique profile name";
+                notice.Text = L.T("Enter a unique profile name");
                 return;
             }
             var edit = new Profile(
@@ -507,23 +532,25 @@ public partial class Shell : Window
                     .ToArray()
             ),
             Card(
-                Text("Profile details", 19),
+                Text(L.T("Profile details"), 19),
                 Text(
-                    "Choose All role tabs to manage a whole queue. A position filter confines the entire profile to one assigned role.",
+                    L.T(
+                        "Choose All role tabs to manage a whole queue. A position filter confines the entire profile to one assigned role."
+                    ),
                     13
                 ),
                 Row(
-                    Col(Text("Name"), name),
-                    Col(Text("Saved accounts"), known),
-                    Col(Text("Riot ID"), account),
-                    Col(Text("Queue"), queueSearch, queue),
-                    Col(Text("Position filter"), role)
+                    Col(Text(L.T("Name")), name),
+                    Col(Text(L.T("Saved accounts")), known),
+                    Col(Text(L.T("Riot ID")), account),
+                    Col(Text(L.T("Queue")), queueSearch, queue),
+                    Col(Text(L.T("Position filter")), role)
                 ),
                 Row(bans, alerts),
                 Row(
-                    Btn("Save", () => Commit(false)),
-                    Btn("Save as new", () => Commit(true)),
-                    Btn("Remove profile", () =>
+                    Btn(L.T("Save"), () => Commit(false)),
+                    Btn(L.T("Save as new"), () => Commit(true)),
+                    Btn(L.T("Remove profile"), () =>
                     {
                         if (prefs.Profiles.Count <= 1)
                             return;
@@ -535,11 +562,13 @@ public partial class Shell : Window
                 )
             ),
             Row(
-                Btn("Export profiles", () => Transfer(false)),
-                Btn("Import profiles", () => Transfer(true))
+                Btn(L.T("Export profiles"), () => Transfer(false)),
+                Btn(L.T("Import profiles"), () => Transfer(true))
             ),
             Text(
-                "Import merges new names only. Export includes Riot IDs and loadouts. Keep this view off stream.",
+                L.T(
+                    "Import merges new names only. Export includes Riot IDs and loadouts. Keep this view off stream."
+                ),
                 13
             )
         );

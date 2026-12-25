@@ -17,14 +17,15 @@ public partial class Shell
         {
             ItemsSource = Catalog.Heroes.Values.Select(x => x[0]).Order().ToArray(),
             SelectedItem = selected,
-            PlaceholderText = "Select champion",
+            ItemTemplate = L.Template(L.Hero),
+            PlaceholderText = L.T("Select champion"),
             Width = 190,
         };
 
     void Mayhem()
     {
         var pick = Picker(session.Current.Champion);
-        var filter = Input("Search effects or items", "", 265);
+        var filter = Input(L.T("Search effects or items"), "", 265);
         var rarity = Choice(["All", "Silver", "Gold", "Prismatic"], "All");
         var tip = Text("");
         var list = Col();
@@ -36,15 +37,20 @@ public partial class Shell
             var keys = Catalog.Keywords(tag);
             var personal = Editing.For(editRole).Find(x => x.Champion == name);
             tip.Text =
-                Catalog.Guide(tag)
+                L.T(Catalog.Guide(tag))
                 + (personal == null ? "" : "\n" + personal.Build + "   /   " + personal.Combos);
             var results = Reference
                 .Current.Effects.Where(x =>
                     (Chosen(rarity) == "All" || Chosen(rarity) == x.Value.Grade)
-                    && (x.Key + " " + x.Value.Text).Contains(
-                        Val(filter),
-                        StringComparison.OrdinalIgnoreCase
-                    )
+                    && (
+                        x.Key
+                        + " "
+                        + x.Value.Text
+                        + " "
+                        + L.Aug(x.Key)
+                        + " "
+                        + L.Game("effect", x.Value.Id, "")
+                    ).Contains(Val(filter), StringComparison.OrdinalIgnoreCase)
                 )
                 .Select(x =>
                     (
@@ -63,16 +69,16 @@ public partial class Shell
                 var related = Editing
                     .For(editRole)
                     .Where(c => c.Augments?.Contains(x.Key) == true)
-                    .Select(c => c.Champion + " · " + c.Variant);
+                    .Select(c => L.Hero(c.Champion) + " · " + c.Variant);
                 list.Children.Add(
                     Card(
                         Row(
                             Art("https://raw.communitydragon.org/latest/game/" + x.Value.Icon, 40),
-                            Text(x.Key, 18),
-                            Text(x.Value.Grade)
+                            Text(L.Aug(x.Key), 18),
+                            Text(L.T(x.Value.Grade))
                         ),
-                        Text(x.Value.Text),
-                        Text(string.Join(" · ", x.Hits.Concat(related)), 12)
+                        Text(L.Game("effect", x.Value.Id, x.Value.Text)),
+                        Text(string.Join(" · ", x.Hits.Select(L.T).Concat(related)), 12)
                     )
                 );
             }
@@ -81,11 +87,13 @@ public partial class Shell
         pick.SelectionChanged += (_, _) => Search();
         filter.TextChanged += (_, _) => Search();
         Add(
-            Card(Text("Bench", 17), bench, team),
+            Card(Text(L.T("Bench"), 17), bench, team),
             Row(pick, filter, rarity),
             tip,
             Text(
-                "English reference · sorted by class keyword overlap. Values marked … depend on the game. Verify effects in the client.",
+                L.T(
+                    "English reference · sorted by class keyword overlap. Values marked … depend on the game. Verify effects in the client."
+                ),
                 13
             ),
             list
@@ -107,7 +115,8 @@ public partial class Shell
                     choices
                         .Select(x =>
                             Btn(
-                                (accountView == x ? "✓ " : "") + (x == "" ? "Local / legacy" : x),
+                                (accountView == x ? "✓ " : "")
+                                    + (x == "" ? L.T("Local / legacy") : x),
                                 () =>
                                 {
                                     accountView = x;
@@ -123,39 +132,39 @@ public partial class Shell
         var rows = session.Rows.Where(x => x.Account == accountView).ToList();
         var today = rows.Where(x => x.Time.Date == DateTime.Today).ToList();
         var champ = Picker(session.Current.Champion);
-        var lp = Input("LP change", "", 120);
+        var lp = Input(L.T("LP change"), "", 120);
         void Manual(string result)
         {
             if (champ.SelectedItem is not string c)
             {
-                notice.Text = "Choose a champion";
+                notice.Text = L.T("Choose a champion");
                 return;
             }
             if (accountView != session.Current.Account)
             {
-                notice.Text = "Choose the active account";
+                notice.Text = L.T("Choose the active account");
                 return;
             }
             if (!session.Record(result, c, int.TryParse(Val(lp), out var n) ? n : null))
-                notice.Text = "Game already recorded";
+                notice.Text = L.T("Game already recorded");
             Navigate(section);
         }
         var games = today.Where(x => x.Result != "Dodge").ToList();
         Add(
             Card(
-                Text("Today   /   " + games.Count + " games", 16),
+                Text(L.T("Today   /   ") + games.Count + " " + L.T("games"), 16),
                 Text(Session.Score(today), 23),
                 Text(
-                    $"{today.Count(x => x.Result == "Dodge")} dodges    ·    {games.Sum(x => x.Lp ?? 0):+0;-0;0} recorded LP    ·    {today.Where(x => x.Queue > 0).Select(x => x.Queue).DefaultIfEmpty().Average():0}s average queue    ·    {today.Sum(x => x.Draft) / 60.0:0.0} min drafting"
+                    $"{today.Count(x => x.Result == "Dodge")} {L.T("dodges")}    ·    {games.Sum(x => x.Lp ?? 0):+0;-0;0} {L.T("recorded LP")}    ·    {today.Where(x => x.Queue > 0).Select(x => x.Queue).DefaultIfEmpty().Average():0}s {L.T("average queue")}    ·    {today.Sum(x => x.Draft) / 60.0:0.0} {L.T("min drafting")}"
                 )
             ),
-            Text("Add missing result", 17),
+            Text(L.T("Add missing result"), 17),
             Row(
                 champ,
                 lp,
-                Btn("Win", () => Manual("Win")),
-                Btn("Loss", () => Manual("Loss")),
-                Btn("Refresh", () => Navigate(section))
+                Btn(L.T("Win"), () => Manual("Win")),
+                Btn(L.T("Loss"), () => Manual("Loss")),
+                Btn(L.T("Refresh"), () => Navigate(section))
             )
         );
         foreach (
@@ -187,20 +196,28 @@ public partial class Shell
             var lines = rows.Where(x => x.Result != "Dodge")
                 .GroupBy(group)
                 .OrderByDescending(g => g.Count())
-                .Select(g => g.Key + "     " + ScoreLine(g));
+                .Select(g =>
+                    (
+                        label == "Duo partner" && g.Key != "Hidden" && g.Key != "Unspecified"
+                            ? g.Key
+                            : L.T(L.Hero(g.Key))
+                    )
+                    + "     "
+                    + ScoreLine(g)
+                );
             Add(
                 Card(
-                    Text(label + "  /  all sessions", 17),
-                    Text(lines.Any() ? string.Join("\n", lines) : "No games yet")
+                    Text(L.T(label) + "  /  " + L.T("all sessions"), 17),
+                    Text(lines.Any() ? string.Join("\n", lines) : L.T("No games yet"))
                 )
             );
         }
         Insights(rows.Where(x => x.Result != "Dodge").ToList());
-        Add(Text("History", 19));
+        Add(Text(L.T("History"), 19));
         foreach (var x in rows.Take(100))
             Add(
                 Text(
-                    $"{x.Time:g}    {x.Mode}    {x.Champion}    {x.Result}    {x.Queue}s queue    {x.Draft}s draft   {x.Lp?.ToString() ?? "—"} LP",
+                    $"{x.Time:g}    {L.T(x.Mode)}    {L.Hero(x.Champion)}    {L.T(x.Result)}    {x.Queue}s {L.T("queue")}    {x.Draft}s {L.T("draft")}   {x.Lp?.ToString() ?? "—"} {L.T("LP")}",
                     14
                 )
             );
@@ -212,41 +229,46 @@ public partial class Shell
         if (section == "Notifications")
         {
             AudioSettings();
-            var sound = Input("Absolute path to a local WAV file", prefs.Sound, 390);
+            var sound = Input(L.T("Absolute path to a local WAV file"), prefs.Sound, 390);
             Add(
                 Card(
-                    Check("Desktop popups", prefs.Desktop, b => prefs.Desktop = b),
-                    Check("Play a sound", prefs.Audio, b => prefs.Audio = b),
-                    Row(sound, Btn("Save sound", () =>
+                    Check(L.T("Desktop popups"), prefs.Desktop, b => prefs.Desktop = b),
+                    Check(L.T("Play a sound"), prefs.Audio, b => prefs.Audio = b),
+                    Row(sound, Btn(L.T("Save sound"), () =>
                         {
                             prefs.Sound = Val(sound);
                             Save();
                         }))
                 ),
-                Card(
-                    Text("Telegram & Discord", 19),
+                Fold(
+                    "Telegram & Discord",
                     Text(
-                        "Set RECALL_DISCORD_WEBHOOK or both RECALL_TELEGRAM_TOKEN and RECALL_TELEGRAM_CHAT in your environment, then restart. Messages contain match events and champion names."
+                        L.T(
+                            "Set RECALL_DISCORD_WEBHOOK or both RECALL_TELEGRAM_TOKEN and RECALL_TELEGRAM_CHAT in your environment, then restart. Messages contain match events and champion names."
+                        )
                     ),
-                    Check("Send events to configured channels", prefs.Remote, b =>
+                    Check(L.T("Send events to configured channels"), prefs.Remote, b =>
                         prefs.Remote = b
                     ),
-                    Btn("Send test to enabled channels", () => Notify("Recall test notification"))
+                    Btn(L.T("Send test to enabled channels"), () =>
+                        Notify("Recall test notification")
+                    )
                 )
             );
             return;
         }
         DesktopSettings();
-        var color = Input("Hex colour", prefs.Accent);
+        var color = Input(L.T("Hex colour"), prefs.Accent);
         Add(
-            Card(
-                Check("Hide Riot ID and rank in overview and overlay", prefs.Streamer, b =>
+            Fold(
+                "Stream",
+                Check(L.T("Hide Riot ID and rank in overview and overlay"), prefs.Streamer, b =>
                     prefs.Streamer = b
                 ),
-                Check("Enable OBS browser source", prefs.Overlay, b => prefs.Overlay = b),
-                Text("Use this local file in OBS", 13),
+                Check(L.T("Enable OBS browser source"), prefs.Overlay, b => prefs.Overlay = b),
+                Text(L.T("Use this local file in OBS"), 13),
                 Text(store.PathFor("overlay.html")),
-                Row(color, Btn("Apply accent", () =>
+                Row(color, Btn(L.T("Apply accent"), () =>
                     {
                         if (
                             System.Text.RegularExpressions.Regex.IsMatch(
@@ -260,17 +282,18 @@ public partial class Shell
                         }
                     }))
             ),
-            Check("Light theme", prefs.Light, b =>
+            Check(L.T("Light theme"), prefs.Light, b =>
             {
                 prefs.Light = b;
                 ApplyTheme();
+                Navigate(section);
             })
         );
         if (OperatingSystem.IsWindows())
         {
             const string key = @"Software\Microsoft\Windows\CurrentVersion\Run";
             using var run = Registry.CurrentUser.OpenSubKey(key);
-            Add(Check("Start Recall at sign-in", run?.GetValue("Recall") != null, b =>
+            Add(Check(L.T("Start Recall at sign-in"), run?.GetValue("Recall") != null, b =>
                 {
                     if (!OperatingSystem.IsWindows())
                         return;
@@ -283,15 +306,15 @@ public partial class Shell
         }
         Add(
             Row(
-                Btn("Open data folder", () =>
+                Btn(L.T("Open data folder"), () =>
                     Process.Start(
                         new ProcessStartInfo(store.PathFor("")) { UseShellExecute = true }
                     )
                 ),
-                Btn("Check for updates", CheckUpdates)
+                Btn(L.T("Check for updates"), CheckUpdates)
             ),
             Text(
-                $"Recall {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Use Quit in the tray to exit."
+                $"Recall {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  {L.T("Use Quit in the tray to exit.")}"
             )
         );
     }
@@ -309,27 +332,32 @@ public partial class Shell
             );
             if (!manager.IsInstalled)
             {
-                notice.Text = "Portable build · updates require installation";
+                notice.Text = L.T("Portable build · updates require installation");
                 return;
             }
             var update = await manager.CheckForUpdatesAsync();
             if (update == null)
             {
-                notice.Text = "Up to date";
+                notice.Text = L.T("Up to date");
                 return;
             }
-            Add(Btn("Install " + update.TargetFullRelease.Version + " and restart", async () =>
-                {
-                    try
+            Add(
+                Btn(
+                    L.T("Install ") + update.TargetFullRelease.Version + " " + L.T("and restart"),
+                    async () =>
                     {
-                        await manager.DownloadUpdatesAsync(update);
-                        manager.ApplyUpdatesAndRestart(update);
+                        try
+                        {
+                            await manager.DownloadUpdatesAsync(update);
+                            manager.ApplyUpdatesAndRestart(update);
+                        }
+                        catch (Exception ex)
+                        {
+                            Report(ex);
+                        }
                     }
-                    catch (Exception ex)
-                    {
-                        Report(ex);
-                    }
-                }));
+                )
+            );
         }
         catch (Exception e)
         {

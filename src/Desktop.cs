@@ -94,7 +94,7 @@ public partial class Shell
         {
             UnregisterHotKey(hwnd, 21);
             UnregisterHotKey(hwnd, 22);
-            notice.Text = "Shortcuts unavailable · choose tray controls";
+            notice.Text = L.T("Shortcuts unavailable · choose tray controls");
         }
     }
 
@@ -196,11 +196,15 @@ public partial class Shell
                 Padding = new(13),
                 Child = Col(
                     compact,
-                    Row(Btn("Toggle", Toggle), Btn("Pause", Emergency), Btn("Open", () =>
+                    Row(
+                        Btn(L.T("Toggle"), Toggle),
+                        Btn(L.T("Pause"), Emergency),
+                        Btn(L.T("Open"), () =>
                         {
                             Show();
                             Activate();
-                        }))
+                        })
+                    )
                 ),
             },
         };
@@ -217,39 +221,41 @@ public partial class Shell
     {
         var screen = Choice(
             Screens.All.Select((x, i) => "Monitor " + (i + 1)),
-            "Monitor " + (prefs.Monitor + 1)
+            "Monitor " + (prefs.Monitor + 1),
+            185,
+            v => v.Replace("Monitor ", L.T("Monitor "))
         );
         var scale = Choice(
             ["80", "90", "100", "110", "120"],
             Math.Round(prefs.Zoom * 100).ToString()
         );
         Add(
-            Card(
-                Text("Desktop", 18),
-                Row(Btn("Compact mode", Compact), screen, Btn("Move here", () =>
+            Fold(
+                "Desktop",
+                Row(Btn(L.T("Compact mode"), Compact), screen, Btn(L.T("Move here"), () =>
                     {
                         prefs.Monitor = int.Parse(Chosen(screen).Split(' ')[1]) - 1;
                         if (Screens.All.ElementAtOrDefault(prefs.Monitor) is { } s)
                             Position = new(s.WorkingArea.X + 24, s.WorkingArea.Y + 24);
                         Save();
                     })),
-                Row(Text("Scale %"), scale, Btn("Apply", () =>
+                Row(Text(L.T("Scale %")), scale, Btn(L.T("Apply"), () =>
                     {
                         prefs.Zoom = double.Parse(Chosen(scale)) / 100;
                         desktopRoot.LayoutTransform = new ScaleTransform(prefs.Zoom, prefs.Zoom);
                         Save();
                     })),
-                Check("Always on top", prefs.Pin, v => Topmost = prefs.Pin = v),
-                Check("Close to tray", prefs.CloseToTray, v => prefs.CloseToTray = v),
-                Check("Start hidden", prefs.Minimized, v => prefs.Minimized = v),
-                Check("Show when League opens", prefs.ShowWithLeague, v =>
+                Check(L.T("Always on top"), prefs.Pin, v => Topmost = prefs.Pin = v),
+                Check(L.T("Close to tray"), prefs.CloseToTray, v => prefs.CloseToTray = v),
+                Check(L.T("Start hidden"), prefs.Minimized, v => prefs.Minimized = v),
+                Check(L.T("Show when League opens"), prefs.ShowWithLeague, v =>
                     prefs.ShowWithLeague = v
                 ),
-                Check("Quit when League closes", prefs.QuitWithLeague, v =>
+                Check(L.T("Quit when League closes"), prefs.QuitWithLeague, v =>
                     prefs.QuitWithLeague = v
                 ),
                 Check(
-                    "Global shortcuts · Ctrl+Alt+R toggles, Ctrl+Alt+P pauses",
+                    L.T("Global shortcuts · Ctrl+Alt+R toggles, Ctrl+Alt+P pauses"),
                     prefs.Hotkeys,
                     v =>
                     {
@@ -301,6 +307,7 @@ public partial class Shell
                 play = mciSendString("play recallwav", 0, 0, 0) != 0;
             }
         }
+        text = L.Event(text);
         bool popup = prefs.Desktop && (!prefs.NativeAlerts || !WindowsNotice(text));
         Alerts.Local(
             new Preferences
@@ -316,14 +323,14 @@ public partial class Shell
     void AudioSettings()
     {
         var kind = Choice(Categories, Categories[0], 240);
-        var file = Input("Local WAV or blank for default", "", 320);
+        var file = Input(L.T("Local WAV or blank for default"), "", 320);
         var slider = new Slider
         {
             Minimum = 0,
             Maximum = 100,
             Width = 180,
         };
-        var enabled = new CheckBox { Content = "Sound enabled" };
+        var enabled = new CheckBox { Content = L.T("Sound enabled") };
         void Load()
         {
             var rule = prefs.Sounds.GetValueOrDefault(Chosen(kind), new SoundRule());
@@ -334,14 +341,14 @@ public partial class Shell
         kind.SelectionChanged += (_, _) => Load();
         Load();
         Add(
-            Card(
-                Text("Event sounds", 18),
-                Check("Use Windows notifications when available", prefs.NativeAlerts, v =>
+            Fold(
+                "Event sounds",
+                Check(L.T("Use Windows notifications when available"), prefs.NativeAlerts, v =>
                     prefs.NativeAlerts = v
                 ),
                 Row(kind, file),
-                Row(enabled, Text("WAV volume"), slider),
-                Row(Btn("Save event", () =>
+                Row(enabled, Text(L.T("WAV volume")), slider),
+                Row(Btn(L.T("Save event"), () =>
                     {
                         prefs.Sounds[Chosen(kind)] = new(
                             Val(file),
@@ -349,7 +356,7 @@ public partial class Shell
                             enabled.IsChecked == true
                         );
                         Save();
-                    }), Btn("Test saved sound", () => SendLocal(Chosen(kind), Chosen(kind))))
+                    }), Btn(L.T("Test saved sound"), () => SendLocal(Chosen(kind), Chosen(kind))))
             )
         );
     }

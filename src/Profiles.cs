@@ -74,6 +74,7 @@ public record Profile(
 
 public class Preferences
 {
+    public string Language { get; set; } = "auto";
     public int SchemaVersion { get; set; } = 2;
     public AcceptOptions Rules { get; set; } = new();
     public List<string> Accounts { get; set; } = [];

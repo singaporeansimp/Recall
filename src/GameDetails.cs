@@ -40,5 +40,5 @@ public record GameDetails(
     }
 
     public string Line =>
-        $"{Seconds / 60}:{Seconds % 60:00}  ·  {Kills}/{Deaths}/{Assists}  ·  {Cs} CS ({(Seconds > 0 ? Cs * 60.0 / Seconds : 0):0.0}/min)  ·  {Damage:N0} dealt  /  {Taken:N0} taken  ·  {Gold:N0} gold";
+        $"{Seconds / 60}:{Seconds % 60:00}  ·  {Kills}/{Deaths}/{Assists}  ·  {Cs} CS ({(Seconds > 0 ? Cs * 60.0 / Seconds : 0):0.0}/min)  ·  {Damage:N0} {L.T("dealt")}  /  {Taken:N0} {L.T("taken")}  ·  {Gold:N0} {L.T("gold")}";
 }

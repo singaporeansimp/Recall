@@ -146,6 +146,32 @@ public class RecallTests
         Assert.Equal("Dodge", db.Read().Last().Result);
     }
 
+    [Theory]
+    [InlineData("pt-BR")]
+    [InlineData("zh-CN")]
+    [InlineData("es-ES")]
+    public void CompleteLanguagePack(string code)
+    {
+        JsonObject Load(string name) =>
+            JsonNode
+                .Parse(
+                    File.ReadAllText(
+                        Path.Combine(AppContext.BaseDirectory, "Locales", name + ".json")
+                    )
+                )!
+                .AsObject();
+        var localized = Load(code);
+        foreach (var key in Load("en"))
+            Assert.False(string.IsNullOrWhiteSpace(localized[key.Key]?.ToString()), key.Key);
+        var game = Load(code + ".game");
+        foreach (var id in Catalog.Heroes.Keys)
+            Assert.NotNull(game["champion:" + id]);
+        foreach (var id in Reference.Current.Spells.Keys)
+            Assert.NotNull(game["summoner:" + id]);
+        foreach (var effect in Reference.Current.Effects.Values)
+            Assert.NotNull(game["augment:" + effect.Id]);
+    }
+
     [Fact]
     public void AllScreens()
     {
@@ -159,25 +185,40 @@ public class RecallTests
         shell.Show();
         shell.Toggle();
         Assert.True(shell.Gate.Enabled);
-        foreach (
-            var name in new[]
-            {
-                "Profiles",
-                "Ready checks",
-                "Live draft",
-                "Diagnostics",
-                "Tier list",
-                "Champion pool",
-                "Mayhem",
-                "Statistics",
-                "Notifications",
-                "Stream & settings",
-                "Overview",
-            }
-        )
+        foreach (var locale in new[] { "pt-BR", "es-ES", "zh-CN", "en" })
         {
-            shell.Navigate(name);
-            shell.UpdateLayout();
+            shell.SetLanguage(locale);
+            Assert.Equal(locale, store.Open().Language);
+            Assert.True(shell.Gate.Enabled);
+            if (locale == "zh-CN")
+            {
+                Assert.Equal("暴走萝莉", L.Hero("Jinx"));
+                Assert.Equal("闪现", L.Spell(4));
+                Assert.Equal("暴走萝莉 · 在备选区", L.Event("Jinx is on the bench"));
+                Assert.Equal(222, Reference.Id("Jinx"));
+            }
+            if (locale == "es-ES")
+                Assert.Equal("Destello", L.Spell(4));
+            foreach (
+                var name in new[]
+                {
+                    "Profiles",
+                    "Ready checks",
+                    "Live draft",
+                    "Diagnostics",
+                    "Tier list",
+                    "Champion pool",
+                    "Mayhem",
+                    "Statistics",
+                    "Notifications",
+                    "Stream & settings",
+                    "Overview",
+                }
+            )
+            {
+                shell.Navigate(name);
+                shell.UpdateLayout();
+            }
         }
         shell.Refresh(new("ChampSelect", Account: "private#123", Bench: "Jinx"), "");
         Assert.DoesNotContain("private", File.ReadAllText(store.PathFor("status.js")));

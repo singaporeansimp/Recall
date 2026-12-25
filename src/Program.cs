@@ -73,6 +73,17 @@ public class App : Application
                 desktop.Shutdown();
             };
             menu.Add(exit);
+            void Translate()
+            {
+                open.Header = L.T("Open Recall");
+                toggle.Header = L.T("Toggle auto-accept");
+                panic.Header = L.T("Pause immediately");
+                compact.Header = L.T("Compact mode");
+                exit.Header = L.T("Quit");
+                tray.ToolTipText = "Recall";
+            }
+            window.LanguageChanged += Translate;
+            Translate();
             TrayIcon.SetIcons(this, new TrayIcons { tray });
             window.Closing += (_, e) =>
             {
@@ -97,7 +108,10 @@ public class App : Application
                         {
                             window.Refresh(f, n);
                             tray.ToolTipText =
-                                $"Recall · {f.Phase} · Auto-accept {(window.Gate.Enabled ? "on" : "off")}";
+                                "Recall · "
+                                + L.T(f.Phase)
+                                + " · "
+                                + L.T(window.Gate.Enabled ? "Auto-accept on" : "Auto-accept off");
                         }
                         catch (Exception ex)
                         {
@@ -157,7 +171,7 @@ public static class Alerts
             SystemDecorations = SystemDecorations.None,
             Content = new TextBlock
             {
-                Text = "RECALL     /     LIVE\n\n" + message,
+                Text = "RECALL     /     " + L.T("Live") + "\n\n" + message,
                 Margin = new(18),
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             },
@@ -210,8 +224,8 @@ public static class Alerts
         {
             enabled = p.Overlay,
             score = Session.Score(s.Recent),
-            rank = p.Streamer ? "" : s.Current.Rank,
-            phase = s.Current.Phase,
+            rank = p.Streamer ? "" : L.Rank(s.Current.Rank),
+            phase = L.T(s.Current.Phase),
             timer = s.Queued != null ? s.Elapsed + "s" : "",
             color = p.Accent,
         };

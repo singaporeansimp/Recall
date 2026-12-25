@@ -2,9 +2,21 @@
 
 **Optional auto-accept and a queue dashboard for League of Legends on Windows x64.** Recall runs in the system tray, tracks the current session and shows your champion preferences during draft.
 
-> **0.2 preview** · Auto-accept starts off. Automated tests cover a simulated client. Live League behavior still needs verification.
+> **0.3 preview** · Auto-accept starts off. Automated tests cover a simulated client. Live League behavior still needs verification.
 
 [Profiles](#profiles) · [Champion pool fields](#champion-pool-fields) · [Notifications](#notifications) · [Build from source](#build-from-source) · [Windows builds](https://github.com/singaporeansimp/Recall/actions/workflows/recall.yml)
+
+![Recall dashboard with client status, session score and active profile](docs/overview.jpg)
+
+## Language and navigation
+
+Choose **System**, **English**, **Português (Brasil)**, **简体中文** or **Español** at the bottom of the sidebar. Scroll down in a short window. System follows the Windows display language at launch and defaults to English on unsupported systems. Save unfinished edits before switching. The view reloads immediately and Recall remembers the choice on this computer.
+
+- **Play** groups Overview, ready checks, live draft and Mayhem. Use the sidebar switch to arm or pause auto-accept from any page. The dashboard shows the live profile and reveals team and bench information when available.
+- **Collection** groups profiles, champion pools, tiers and statistics. Choose a role tab, open **Browse champions** and select a portrait. Search accepts English and localized champion names. Initials appear while portraits load or when offline.
+- **System** groups notifications, streaming, desktop options and diagnostics. Expand **Event sounds** to configure individual alerts or **Desktop** for shortcuts, scaling and window behavior.
+
+The interface, tray, event messages and OBS status follow the selected language. Recall bundles translated game labels for champions, items, spells, skins and augments. Newly added content falls back to English until a matching translation is available. Profile names, variant names, notes, client rune pages and existing saved reminders stay as written. Profile exports keep the same IDs across languages.
 
 ## Quick start
 
@@ -58,7 +70,7 @@ All filled profile filters must match. Account specificity takes precedence over
 
 ## Champion pool fields
 
-**No SKUs required.** Select a champion and use the controls below. Plain-text reminders imported from 0.1 remain readable. Reselect structured values for live comparisons.
+**No SKUs required.** Choose a portrait or use the champion dropdown. Expand **Skin** for the gallery and **Build & augments** for items, augment combinations and notes. Plain-text reminders imported from 0.1 remain readable. Reselect structured values for live comparisons.
 
 | Control | Example | Instructions |
 | --- | --- | --- |
@@ -79,7 +91,7 @@ Choose **Save champion** before changing tabs or profiles. The first variant of 
 
 ## Ready checks
 
-Choose allowed queues and click **Save rules**. Clearing every queue allows all queues. A filtered list skips unknown queues. **Solo** requires exactly one lobby member and **Party** requires at least two. Neither accepts if party size is unknown.
+Expand **Allowed queues**, choose your queues and click **Save rules**. Clearing every queue allows all queues. A filtered list skips unknown queues. **Solo** requires exactly one lobby member and **Party** requires at least two. Neither accepts if party size is unknown.
 
 - **Accept next match only** disarms after a successful acceptance request.
 - **Expiry** starts when armed or when saving rules while armed. Zero means unlimited. Timed and one-shot arming do not persist across restarts.
@@ -164,4 +176,4 @@ This fork builds on [LeagueAutoAccept](https://github.com/sweetriverfish/LeagueA
 
 ## Data and licence
 
-Upstream code and icon retain the original MIT notice in LICENSE. League of Legends and related game data belong to Riot Games. English search data is derived from [Riot Data Dragon 16.24.1](https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion.json) and the [CommunityDragon English string table](https://raw.communitydragon.org/latest/game/en_us/data/menu/en_us/lol.stringtable.json). The [reference generator](tools/reference.py) consumes Data Dragon item and summoner data plus CommunityDragon skins, Kiwi mode data and English strings. The original [catalogue script](tools/catalog.py) regenerates the fallback champion list and earlier tooltip snapshot. Game content and availability change by patch.
+Upstream code and icon retain the original MIT notice in LICENSE. League of Legends and related game data belong to Riot Games. Game translations are bundled in `src/Locales` and can be rebuilt with [the locale generator](tools/localize_game.py). English search data is derived from [Riot Data Dragon 16.24.1](https://ddragon.leagueoflegends.com/cdn/16.24.1/data/en_US/champion.json) and the [CommunityDragon English string table](https://raw.communitydragon.org/latest/game/en_us/data/menu/en_us/lol.stringtable.json). The [reference generator](tools/reference.py) consumes Data Dragon item and summoner data plus CommunityDragon skins, Kiwi mode data and English strings. The original [catalogue script](tools/catalog.py) regenerates the fallback champion list and earlier tooltip snapshot. Game content and availability change by patch.

@@ -20,53 +20,61 @@ public partial class Shell
     void ReadySettings()
     {
         var r = prefs.Rules;
-        var minutes = Input("Minutes", r.Minutes.ToString(), 90);
+        var minutes = Input(L.T("Minutes"), r.Minutes.ToString(), 90);
         var party = Choice(["Any", "Solo", "Party"], r.Party);
         var queues = Modes
             .Names.Where(x => int.TryParse(x.Key, out _))
             .Select(x =>
                 (
                     x.Key,
-                    Box: new CheckBox { Content = x.Value, IsChecked = r.Queues.Contains(x.Key) }
+                    Box: new CheckBox
+                    {
+                        Content = L.T(x.Value),
+                        IsChecked = r.Queues.Contains(x.Key),
+                    }
                 )
             )
             .ToArray();
-        var once = new CheckBox { Content = "Accept next match only", IsChecked = r.Once };
+        var once = new CheckBox { Content = L.T("Accept next match only"), IsChecked = r.Once };
         var dodge = new CheckBox
         {
-            Content = "Pause after a draft returns to matchmaking",
+            Content = L.T("Pause after a draft returns to matchmaking"),
             IsChecked = r.PauseDodge,
         };
         var fail = new CheckBox
         {
-            Content = "Pause if the acceptance fails",
+            Content = L.T("Pause if the acceptance fails"),
             IsChecked = r.PauseFailure,
         };
         Add(
-            Card(
-                Text("Allowed queues", 19),
+            Fold(
+                "Allowed queues",
                 Text(
-                    "Leave every box clear for all queues. Unknown queues are skipped when a filter is set."
+                    L.T(
+                        "Leave every box clear for all queues. Unknown queues are skipped when a filter is set."
+                    )
                 ),
                 Row(queues.Select(x => x.Box).ToArray())
             ),
             Card(
                 Row(
-                    Col(Text("Party size"), party),
-                    Col(Text("Expiry in minutes · 0 means unlimited"), minutes)
+                    Col(Text(L.T("Party size")), party),
+                    Col(Text(L.T("Expiry in minutes · 0 means unlimited")), minutes)
                 ),
                 once,
                 dodge,
                 fail,
                 Text(
-                    "Solo and Party filters require a confirmed party size. Saving restarts the timer if armed.",
+                    L.T(
+                        "Solo and Party filters require a confirmed party size. Saving restarts the timer if armed."
+                    ),
                     13
                 ),
-                Row(Btn("Save rules", () =>
+                Row(Btn(L.T("Save rules"), () =>
                     {
                         if (!int.TryParse(Val(minutes), out var m) || m < 0 || m > 1440)
                         {
-                            notice.Text = "Choose 0–1440 minutes";
+                            notice.Text = L.T("Choose 0–1440 minutes");
                             return;
                         }
                         bool rearm = Gate.Enabled;
@@ -81,12 +89,12 @@ public partial class Shell
                         );
                         Gate.Enabled = rearm;
                         Save();
-                    }), Btn("Pause now", Emergency))
+                    }), Btn(L.T("Pause now"), Emergency))
             ),
-            Check("Open Live draft automatically from Overview", prefs.AutoDraft, x =>
+            Check(L.T("Open Live draft automatically from Overview"), prefs.AutoDraft, x =>
                 prefs.AutoDraft = x
             ),
-            Text("Auto-accept is global. Use the sidebar to arm it again after a pause.")
+            Text(L.T("Auto-accept is global. Use the sidebar to arm it again after a pause."))
         );
     }
 
@@ -94,7 +102,7 @@ public partial class Shell
     {
         Gate.Pause("Paused manually");
         auto.IsChecked = false;
-        notice.Text = "Auto-accept paused";
+        notice.Text = L.T("Auto-accept paused");
     }
 
     void DraftView()
@@ -114,8 +122,8 @@ public partial class Shell
         var d = f.Draft;
         countdown.Text =
             d == null
-                ? "Waiting for champion select"
-                : $"{d.Action}    /    {d.Remaining}s    ·    {f.Role}    ·    Pick order {(d.Order == 0 ? "—" : d.Order)}";
+                ? L.T("Waiting for champion select")
+                : $"{L.T(d.Action)}    /    {d.Remaining}s    ·    {L.Role(f.Role)}    ·    {L.T("Pick order")} {(d.Order == 0 ? "—" : d.Order)}";
         var p = prefs.Select(f).Live(f.Role);
         var key = System.Text.Json.JsonSerializer.Serialize(
             new
@@ -143,64 +151,73 @@ public partial class Shell
             return;
         Control Team(string name, string[] names) =>
             Card(
-                Text(name, 14),
-                Row(names.Select(n => Col(Art(Face(n), 50), Text(n, 13))).ToArray())
+                Text(L.T(name), 14),
+                Row(names.Select(n => Col(Art(Face(n), 50), Text(L.Hero(n), 13))).ToArray())
             );
         draftPanel.Children.Add(Team("Allies", d.Allies));
         draftPanel.Children.Add(Team("Revealed opponents", d.Enemies));
         draftPanel.Children.Add(
-            Card(Text("Banned   /   " + Ordered(d.Banned)), Text("Your ban order   /   " + p.Bans))
+            Card(
+                Text(L.T("Banned   /   ") + Ordered(d.Banned.Select(L.Hero).ToArray())),
+                Text(L.T("Your ban order   /   ") + L.Team(p.Bans))
+            )
         );
-        var pool = Col(Text("Pool   /   " + (prefs.Streamer ? "Private" : p.Name), 18));
+        var pool = Col(Text(L.T("Pool   /   ") + (prefs.Streamer ? L.T("Private") : p.Name), 18));
         foreach (var x in p.Pool)
         {
             var state = d.Availability(x.Champion);
-            var label = Text(state);
+            var label = Text(L.T(state));
             if (state == "Available")
                 label.Foreground = mint;
-            pool.Children.Add(Row(Art(Face(x.Champion), 32), Text(x.Champion), label));
+            pool.Children.Add(Row(Art(Face(x.Champion), 32), Text(L.Hero(x.Champion)), label));
         }
         draftPanel.Children.Add(pool);
         if (p.Pool.FirstOrDefault(c => c.Champion == f.Champion) is { } c)
         {
             string Match(long wanted, long actual) =>
-                wanted == 0 ? "No preference"
-                : actual <= 0 ? "Unknown"
-                : actual == wanted ? "Matches"
-                : "Review";
+                wanted == 0 ? L.T("No preference")
+                : actual <= 0 ? L.T("Unknown")
+                : actual == wanted ? L.T("Matches")
+                : L.T("Review");
             var data = Reference.Current;
             draftPanel.Children.Insert(
                 0,
                 Card(
-                    Text(c.Champion + "   /   " + c.Variant, 19),
+                    Text(L.Hero(c.Champion) + "   /   " + c.Variant, 19),
                     Text(c.Conditions),
-                    Text($"Rune page   {c.Runes}   ·   {Match(c.RuneId, f.Gear?.Current ?? 0)}"),
                     Text(
-                        $"D   {data.Spell(c.D)}   ·   {Match(c.D, d.D)}      F   {data.Spell(c.F)}   ·   {Match(c.F, d.F)}"
+                        $"{L.T("Rune page")}   {c.Runes}   ·   {Match(c.RuneId, f.Gear?.Current ?? 0)}"
                     ),
-                    Text($"Skin   {c.Skin}   ·   {Match(c.SkinId, d.Skin)}"),
-                    Text(Ordered((c.Items ?? []).Select(data.Item).ToArray())),
+                    Text(
+                        $"D   {L.Spell(c.D)}   ·   {Match(c.D, d.D)}      F   {L.Spell(c.F)}   ·   {Match(c.F, d.F)}"
+                    ),
+                    Text(
+                        $"{L.T("Skin")}   {L.Game("skin", c.SkinId, c.Skin)}   ·   {Match(c.SkinId, d.Skin)}"
+                    ),
+                    Text(Ordered((c.Items ?? []).Select(L.Item).ToArray())),
                     Text(c.Build)
                 )
             );
         }
-        draftPanel.Children.Add(Text("Bench    " + f.Bench));
+        draftPanel.Children.Add(Text(L.T("Bench    ") + L.Team(f.Bench)));
         if (f.Champion != "")
-            draftPanel.Children.Add(Text("Selected   ·   " + f.Champion));
+            draftPanel.Children.Add(Text(L.T("Selected   ·   ") + L.Hero(f.Champion)));
     }
 
     void TierList()
     {
         var pool = Editing.For(editRole, true);
         Add(
-            Text("Editing   /   " + Editing.Name),
+            Text(L.T("Editing   /   ") + Editing.Name),
             RoleTabs(),
             Text(
-                "Drag a portrait onto a tier, or choose a letter. Changes apply to every variant of that champion in this tab.",
+                L.T(
+                    "Drag a portrait onto a tier, or choose a letter. Changes apply to every variant of that champion in this tab."
+                ),
                 13
             )
         );
-        var filter = Input("Filter champions");
+        var filter = Input(L.T("Filter champions"));
         var area = Col();
         Add(filter, area);
         void DrawTiers()
@@ -210,12 +227,17 @@ public partial class Shell
             foreach (var grade in tiers)
             {
                 var row = Row();
-                var card = Card(Text(grade, 16), row);
+                var card = Card(Text(L.T(grade), 16), row);
                 area.Children.Add(card);
                 foreach (
                     var hero in Catalog
                         .Heroes.Values.Select(v => v[0])
-                        .Where(n => n.Contains(Val(filter), StringComparison.OrdinalIgnoreCase))
+                        .Where(n =>
+                            (n + " " + L.Hero(n)).Contains(
+                                Val(filter),
+                                StringComparison.OrdinalIgnoreCase
+                            )
+                        )
                         .Order()
                 )
                 {
@@ -254,7 +276,7 @@ public partial class Shell
                         if (index >= 0)
                             Rate(tiers[index]);
                     };
-                    row.Children.Add(Col(img, Text(hero, 12), choice));
+                    row.Children.Add(Col(img, Text(L.Hero(hero), 12), choice));
                 }
             }
         }
@@ -291,8 +313,8 @@ public partial class Shell
         Add(
             Card(health),
             Row(
-                Btn("Refresh game data", RefreshCatalog),
-                Btn("Open data folder", () =>
+                Btn(L.T("Refresh game data"), RefreshCatalog),
+                Btn(L.T("Open data folder"), () =>
                     System.Diagnostics.Process.Start(
                         new System.Diagnostics.ProcessStartInfo(store.PathFor(""))
                         {
@@ -301,16 +323,16 @@ public partial class Shell
                     )
                 )
             ),
-            Check("Check for game data updates when connected", prefs.RefreshData, b =>
+            Check(L.T("Check for game data updates when connected"), prefs.RefreshData, b =>
                 prefs.RefreshData = b
             ),
-            Text("Restore settings   /   recall will disarm and restart on next launch", 17)
+            Text(L.T("Restore settings   /   recall will disarm and restart on next launch"), 17)
         );
         var backups = store.PathFor("backups");
         if (Directory.Exists(backups))
             foreach (var file in Directory.GetFiles(backups, "*.json").OrderDescending())
             {
-                Add(Btn("Restore " + Path.GetFileNameWithoutExtension(file), () =>
+                Add(Btn(L.T("Restore ") + Path.GetFileNameWithoutExtension(file), () =>
                     {
                         var restored = Preferences.Parse(File.ReadAllText(file));
                         restored.AutoAccept = false;
@@ -390,7 +412,7 @@ public partial class Shell
         if (Gate.Paused != null && auto.IsChecked == true)
         {
             auto.IsChecked = false;
-            notice.Text = Gate.Paused;
+            notice.Text = L.T(Gate.Paused);
         }
         if (f.Account != "" && !prefs.Accounts.Contains(f.Account) && !prefs.Streamer)
         {
@@ -488,10 +510,10 @@ public partial class Shell
         {
             var p = prefs.Select(f);
             health.Text =
-                $"Connection    {f.Phase}  ·  {(f.Streaming ? "WebSocket" : "Polling")}\nLast session response    {(lastSeen == default ? "—" : lastSeen.ToLongTimeString())}\nQueue   {f.Queue}  ·  {f.Mode}  /  {f.Role}   ·   Party {f.PartySize?.ToString() ?? "unknown"}\nLive profile    {(prefs.Streamer ? "Hidden" : p.Name)}  ·  account filter {p.Account != ""}  /  queue {p.Queue}  /  role {p.Role}\nClient patch   {f.Gear?.Patch}    ·    Catalogue   {Reference.Current.Version}\n{dataStatus}\n{notice.Text}\nRecent issues\n{string.Join("\n", recentErrors)}";
+                $"{L.T("Connection")}    {L.T(f.Phase)}  ·  {(f.Streaming ? "WebSocket" : L.T("Polling"))}\n{L.T("Last session response")}    {(lastSeen == default ? "—" : lastSeen.ToLongTimeString())}\n{L.T("Queue")}   {f.Queue}  ·  {L.T(f.Mode)}  /  {L.Role(f.Role)}   ·   {L.T("Party")} {f.PartySize?.ToString() ?? L.T("unknown")}\n{L.T("Live profile")}    {(prefs.Streamer ? L.T("Hidden") : p.Name)}  ·  {L.T("account filter")} {p.Account != ""}  /  {L.T("queue")} {p.Queue}  /  {L.T("role")} {L.Role(p.Role)}\n{L.T("Client patch")}   {f.Gear?.Patch}    ·    {L.T("Catalogue")}   {Reference.Current.Version}\n{L.Event(dataStatus)}\n{notice.Text}\n{L.T("Recent issues")}\n{string.Join("\n", recentErrors)}";
         }
         if (compact != null)
             compact.Text =
-                $"{status.Text}    {session.Elapsed}s\n{f.Role}    {d?.Action}   {(d != null ? d.Remaining + "s" : "")}";
+                $"{status.Text}    {session.Elapsed}s\n{L.Role(f.Role)}    {L.T(d?.Action)}   {(d != null ? d.Remaining + "s" : "")}";
     }
 }
