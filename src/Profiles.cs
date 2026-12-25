@@ -9,7 +9,16 @@ public record Loadout(
     string Skin = "",
     string Build = "",
     string Tier = "A",
-    string Combos = ""
+    string Combos = "",
+    string Variant = "Standard",
+    int ChampionId = 0,
+    long RuneId = 0,
+    int D = 0,
+    int F = 0,
+    int SkinId = 0,
+    int[]? Items = null,
+    string[]? Augments = null,
+    string Conditions = ""
 );
 
 public record Profile(
@@ -23,6 +32,36 @@ public record Profile(
 {
     public List<Loadout> Pool { get; init; } = [];
 
+    public Dictionary<string, List<Loadout>> Positions { get; init; } = new();
+    public Dictionary<string, string[]> RoleBans { get; init; } = new();
+
+    public List<Loadout> For(string role, bool create = false)
+    {
+        if (role == "")
+            return Pool;
+        string k = role.ToUpperInvariant();
+        if (!Positions.TryGetValue(k, out var list))
+        {
+            if (!create)
+                return Pool;
+            Positions[k] = list = [];
+        }
+        return list.Count == 0 && !create ? Pool : list;
+    }
+
+    public Profile Live(string role)
+    {
+        var picks = For(role).DistinctBy(c => c.Champion).ToList();
+        var bans = RoleBans.GetValueOrDefault(role.ToUpperInvariant());
+        return this with
+        {
+            Pool = picks,
+            Bans = bans is { Length: > 0 } ? string.Join(" → ", bans) : Bans,
+        };
+    }
+
+    public Profile Copy() => JsonSerializer.Deserialize<Profile>(JsonSerializer.Serialize(this))!;
+
     public bool Matches(Frame f) =>
         (Account == "" || Account.Equals(f.Account, StringComparison.OrdinalIgnoreCase))
         && (
@@ -35,7 +74,25 @@ public record Profile(
 
 public class Preferences
 {
-    public int SchemaVersion { get; init; } = 1;
+    public int SchemaVersion { get; set; } = 2;
+    public AcceptOptions Rules { get; set; } = new();
+    public List<string> Accounts { get; set; } = [];
+    public Dictionary<string, SoundRule> Sounds { get; set; } = new();
+    public bool AutoDraft { get; set; } = true;
+    public bool CloseToTray { get; set; } = true;
+    public bool Minimized { get; set; }
+    public bool ShowWithLeague { get; set; }
+    public bool QuitWithLeague { get; set; }
+    public bool Hotkeys { get; set; }
+    public bool Pin { get; set; }
+    public bool RefreshData { get; set; } = true;
+    public bool NativeAlerts { get; set; }
+    public int Monitor { get; set; }
+    public double Zoom { get; set; } = 1;
+    public double WindowWidth { get; set; } = 1100;
+    public double WindowHeight { get; set; } = 800;
+    public int? Left { get; set; }
+    public int? Top { get; set; }
     public List<Profile> Profiles { get; set; } = [new("Default")];
     public string Active { get; set; } = "Default";
     public bool AutoAccept { get; set; }
@@ -68,7 +125,15 @@ public class Preferences
     {
         var p = JsonSerializer.Deserialize<Preferences>(json) ?? throw new InvalidDataException();
         if (
-            p.SchemaVersion != 1
+            p.SchemaVersion is not (1 or 2)
+            || p.Rules == null
+            || p.Rules.Queues == null
+            || p.Accounts == null
+            || p.Sounds == null
+            || p.Sounds.Values.Any(x => x == null || x.Path == null || x.Volume is < 0 or > 100)
+            || p.Zoom is < 0.75 or > 1.5
+            || p.Rules.Minutes is < 0 or > 1440
+            || p.Rules.Party is not ("Any" or "Solo" or "Party")
             || p.Profiles is not { Count: > 0 }
             || p.Profiles.Any(x =>
                 x == null
@@ -76,10 +141,23 @@ public class Preferences
                 || x.Role == null
                 || x.Queue == null
                 || x.Account == null
-                || x.Pool == null
-                || x.Pool.Any(c => string.IsNullOrWhiteSpace(c?.Champion))
-                || x.Pool.DistinctBy(c => c.Champion, StringComparer.OrdinalIgnoreCase).Count()
-                    != x.Pool.Count
+                || x.Positions == null
+                || x.RoleBans == null
+                || x.RoleBans.Values.Any(b => b == null)
+                || x.Positions.Values.Append(x.Pool)
+                    .Any(list =>
+                        list == null
+                        || list.Any(c =>
+                            string.IsNullOrWhiteSpace(c?.Champion)
+                            || string.IsNullOrWhiteSpace(c.Variant)
+                            || c.Tier == null
+                            || c.Augments?.Any(v => v == null) == true
+                        )
+                        || list.DistinctBy(c =>
+                                (c.Champion.ToUpperInvariant(), c.Variant.ToUpperInvariant())
+                            )
+                            .Count() != list.Count
+                    )
             )
             || p.Profiles.DistinctBy(x => x.Name, StringComparer.OrdinalIgnoreCase).Count()
                 != p.Profiles.Count
@@ -88,6 +166,9 @@ public class Preferences
             || p.Accent == null
         )
             throw new InvalidDataException("Invalid profiles");
+        p.SchemaVersion = 2;
+        if (p.Rules.Once || p.Rules.Minutes > 0)
+            p.AutoAccept = false;
         return p;
     }
 
@@ -176,6 +257,18 @@ public class Store(string dir)
         string json = JsonSerializer.Serialize(p, Preferences.Format);
         Preferences.Parse(json);
         File.WriteAllText(file + ".tmp", json);
+        if (File.Exists(file))
+        {
+            var backups = Directory.CreateDirectory(PathFor("backups"));
+            string key = DateTime.UtcNow.ToString("yyyyMMdd-HHmm");
+            var copy = Path.Combine(backups.FullName, key + ".json");
+            if (!File.Exists(copy))
+                File.Copy(file, copy);
+            foreach (
+                var older in backups.GetFiles("*.json").OrderByDescending(f => f.Name).Skip(15)
+            )
+                older.Delete();
+        }
         if (File.Exists(file))
             File.Replace(file + ".tmp", file, file + ".bak");
         else

@@ -12,29 +12,6 @@ public partial class Shell
 {
     static readonly HttpClient images = new() { Timeout = TimeSpan.FromSeconds(6) };
 
-    async void Portrait(Image img, string champ)
-    {
-        var slug = Catalog.Heroes.Values.FirstOrDefault(x => x[0] == champ)?[1];
-        if (slug == null)
-            return;
-        try
-        {
-            var file = store.PathFor(slug + ".png");
-            if (!File.Exists(file))
-            {
-                var bytes = await images.GetByteArrayAsync(
-                    $"https://ddragon.leagueoflegends.com/cdn/16.24.1/img/champion/{slug}.png"
-                );
-                await File.WriteAllBytesAsync(file, bytes);
-            }
-            if (img.Tag?.ToString() == champ)
-                img.Source = new Bitmap(file);
-        }
-        catch
-        { /* Offline portraits are optional. */
-        }
-    }
-
     static ComboBox Picker(string? selected = null) =>
         new()
         {
@@ -44,134 +21,11 @@ public partial class Shell
             Width = 190,
         };
 
-    void Pool()
-    {
-        var p = Editing;
-        var query = Input("Search champions", "", 210);
-        var choices = Picker();
-        var icon = new Image { Width = 54, Height = 54 };
-        var guidance = Text("", 13);
-        TextBox rune = Input("Rune page"),
-            spells = Input("Summoner spells"),
-            skin = Input("Preferred skin"),
-            tier = Input("Tier", "A", 95),
-            build = Input("Build notes", "", 320),
-            combo = Input("Favourite augment combinations", "", 320);
-        void Select(string name)
-        {
-            icon.Tag = name;
-            icon.Source = null;
-            Portrait(icon, name);
-            var c = p.Pool.Find(x => x.Champion == name) ?? new Loadout(name);
-            rune.Text = c.Runes;
-            spells.Text = c.Spells;
-            skin.Text = c.Skin;
-            tier.Text = c.Tier;
-            build.Text = c.Build;
-            combo.Text = c.Combos;
-            guidance.Text = Catalog.Guide(Catalog.Tags(name).FirstOrDefault() ?? "");
-        }
-        choices.SelectionChanged += (_, _) =>
-        {
-            if (choices.SelectedItem is string n)
-                Select(n);
-        };
-        query.TextChanged += (_, _) =>
-        {
-            var names = Catalog
-                .Heroes.Values.Select(x => x[0])
-                .Where(x => x.Contains(Val(query), StringComparison.OrdinalIgnoreCase))
-                .Order()
-                .ToArray();
-            choices.ItemsSource = names;
-            choices.SelectedIndex = names.Length == 0 ? -1 : 0;
-        };
-        Add(
-            Text("Editing   /   " + p.Name, 18),
-            Card(
-                Row(icon, query, choices),
-                guidance,
-                Row(rune, spells, skin, tier),
-                Row(build, combo),
-                Btn("Save champion", () =>
-                {
-                    if (choices.SelectedItem is not string n)
-                        return;
-                    var c = new Loadout(
-                        n,
-                        Val(rune),
-                        Val(spells),
-                        Val(skin),
-                        Val(build),
-                        Val(tier),
-                        Val(combo)
-                    );
-                    int i = p.Pool.FindIndex(x => x.Champion == n);
-                    if (i < 0)
-                        p.Pool.Add(c);
-                    else
-                        p.Pool[i] = c;
-                    Save();
-                    Navigate(section);
-                })
-            ),
-            Text("Priority   /   Drag the handle or use the arrows", 14)
-        );
-        void Move(int from, int to)
-        {
-            if (from < 0 || from >= p.Pool.Count || to < 0 || to >= p.Pool.Count || from == to)
-                return;
-            var x = p.Pool[from];
-            p.Pool.RemoveAt(from);
-            p.Pool.Insert(to, x);
-            Save();
-            Navigate(section);
-        }
-        int dragging = -1;
-        foreach (var c in p.Pool)
-        {
-            var i = p.Pool.IndexOf(c);
-            var handle = Text("☰   " + (i + 1), 18);
-            var item = Card(Row(handle, Btn(c.Champion, () =>
-                    {
-                        choices.ItemsSource = Catalog
-                            .Heroes.Values.Select(x => x[0])
-                            .Append(c.Champion)
-                            .Distinct()
-                            .Order()
-                            .ToArray();
-                        choices.SelectedItem = c.Champion;
-                        Select(c.Champion);
-                    }), Text("Tier " + c.Tier), Btn("↑", () => Move(i, i - 1)), Btn("↓", () => Move(i, i + 1)), Btn("Remove", () =>
-                    {
-                        p.Pool.Remove(c);
-                        Save();
-                        Navigate(section);
-                    })), Text(string.Join("   ·   ", new[] { c.Runes, c.Spells, c.Skin, c.Build, c.Combos }.Where(x => x != "")), 13));
-            handle.PointerPressed += (_, e) =>
-            {
-                dragging = i;
-                e.Pointer.Capture(handle);
-            };
-            handle.PointerReleased += (_, e) =>
-            {
-                var point = e.GetPosition(page);
-                e.Pointer.Capture(null);
-                var target = page
-                    .Children.Skip(3)
-                    .ToList()
-                    .FindIndex(x => x.Bounds.Contains(point));
-                Move(dragging, target);
-                dragging = -1;
-            };
-            Add(item);
-        }
-    }
-
     void Mayhem()
     {
         var pick = Picker(session.Current.Champion);
         var filter = Input("Search effects or items", "", 265);
+        var rarity = Choice(["All", "Silver", "Gold", "Prismatic"], "All");
         var tip = Text("");
         var list = Col();
         void Search()
@@ -180,13 +34,14 @@ public partial class Shell
             string name = pick.SelectedItem?.ToString() ?? "",
                 tag = Catalog.Tags(name).FirstOrDefault() ?? "";
             var keys = Catalog.Keywords(tag);
-            var personal = Editing.Pool.Find(x => x.Champion == name);
+            var personal = Editing.For(editRole).Find(x => x.Champion == name);
             tip.Text =
                 Catalog.Guide(tag)
                 + (personal == null ? "" : "\n" + personal.Build + "   /   " + personal.Combos);
-            var results = Catalog
-                .Augments.Where(x =>
-                    (x.Key + " " + x.Value).Contains(
+            var results = Reference
+                .Current.Effects.Where(x =>
+                    (Chosen(rarity) == "All" || Chosen(rarity) == x.Value.Grade)
+                    && (x.Key + " " + x.Value.Text).Contains(
                         Val(filter),
                         StringComparison.OrdinalIgnoreCase
                     )
@@ -196,7 +51,7 @@ public partial class Shell
                         x.Key,
                         x.Value,
                         Hits: keys.Where(k =>
-                                x.Value.Contains(k, StringComparison.OrdinalIgnoreCase)
+                                x.Value.Text.Contains(k, StringComparison.OrdinalIgnoreCase)
                             )
                             .ToArray()
                     )
@@ -204,15 +59,30 @@ public partial class Shell
                 .OrderByDescending(x => x.Hits.Length)
                 .ThenBy(x => x.Key);
             foreach (var x in results)
+            {
+                var related = Editing
+                    .For(editRole)
+                    .Where(c => c.Augments?.Contains(x.Key) == true)
+                    .Select(c => c.Champion + " · " + c.Variant);
                 list.Children.Add(
-                    Card(Text(x.Key, 18), Text(x.Value), Text(string.Join("  ·  ", x.Hits), 12))
+                    Card(
+                        Row(
+                            Art("https://raw.communitydragon.org/latest/game/" + x.Value.Icon, 40),
+                            Text(x.Key, 18),
+                            Text(x.Value.Grade)
+                        ),
+                        Text(x.Value.Text),
+                        Text(string.Join(" · ", x.Hits.Concat(related)), 12)
+                    )
                 );
+            }
         }
+        rarity.SelectionChanged += (_, _) => Search();
         pick.SelectionChanged += (_, _) => Search();
         filter.TextChanged += (_, _) => Search();
         Add(
             Card(Text("Bench", 17), bench, team),
-            Row(pick, filter),
+            Row(pick, filter, rarity),
             tip,
             Text(
                 "English reference · sorted by class keyword overlap. Values marked … depend on the game. Verify effects in the client.",
@@ -225,7 +95,32 @@ public partial class Shell
 
     void Stats()
     {
-        var rows = session.Rows;
+        accountView ??= session.Current.Account;
+        var choices = session
+            .Rows.Select(x => x.Account)
+            .Append(session.Current.Account)
+            .Distinct()
+            .ToArray();
+        if (!prefs.Streamer)
+            Add(
+                Row(
+                    choices
+                        .Select(x =>
+                            Btn(
+                                (accountView == x ? "✓ " : "") + (x == "" ? "Local / legacy" : x),
+                                () =>
+                                {
+                                    accountView = x;
+                                    Navigate(section);
+                                }
+                            )
+                        )
+                        .ToArray()
+                )
+            );
+        else
+            accountView = session.Current.Account;
+        var rows = session.Rows.Where(x => x.Account == accountView).ToList();
         var today = rows.Where(x => x.Time.Date == DateTime.Today).ToList();
         var champ = Picker(session.Current.Champion);
         var lp = Input("LP change", "", 120);
@@ -234,6 +129,11 @@ public partial class Shell
             if (champ.SelectedItem is not string c)
             {
                 notice.Text = "Choose a champion";
+                return;
+            }
+            if (accountView != session.Current.Account)
+            {
+                notice.Text = "Choose the active account";
                 return;
             }
             if (!session.Record(result, c, int.TryParse(Val(lp), out var n) ? n : null))
@@ -246,7 +146,7 @@ public partial class Shell
                 Text("Today   /   " + games.Count + " games", 16),
                 Text(Session.Score(today), 23),
                 Text(
-                    $"{today.Count(x => x.Result == "Dodge")} dodges    ·    {games.Sum(x => x.Lp ?? 0):+0;-0;0} recorded LP    ·    {today.Select(x => x.Queue).DefaultIfEmpty().Average():0}s average queue    ·    {today.Sum(x => x.Draft) / 60.0:0.0} min drafting"
+                    $"{today.Count(x => x.Result == "Dodge")} dodges    ·    {games.Sum(x => x.Lp ?? 0):+0;-0;0} recorded LP    ·    {today.Where(x => x.Queue > 0).Select(x => x.Queue).DefaultIfEmpty().Average():0}s average queue    ·    {today.Sum(x => x.Draft) / 60.0:0.0} min drafting"
                 )
             ),
             Text("Add missing result", 17),
@@ -261,10 +161,23 @@ public partial class Shell
         foreach (
             var (label, group) in new (string, Func<Entry, string>)[]
             {
+                ("Role", x => x.Role == "" ? "Unknown" : x.Role),
+                ("Duo partner", x =>
+                    prefs.Streamer ? "Hidden"
+                    : string.IsNullOrEmpty(x.Stats?.Duo) ? "Unspecified"
+                    : x.Stats.Duo
+                ),
+                ("Pool choice", x =>
+                    x.Priority is not { Length: > 0 } ? "Unknown"
+                    : x.Champion == x.Priority[0] ? "First"
+                    : x.Priority.Contains(x.Champion) ? "Backup"
+                    : "Outside pool"
+                ),
                 ("Champion", x => x.Champion == "" ? "Unknown" : x.Champion),
                 ("Finish time", x => $"{x.Time.Hour / 6 * 6:00}–{x.Time.Hour / 6 * 6 + 6:00}"),
                 ("Time since launch", x =>
-                    x.Minute < 60 ? "Under 1h"
+                    x.Minute < 0 ? "Imported"
+                    : x.Minute < 60 ? "Under 1h"
                     : x.Minute < 120 ? "1–2h"
                     : "2h+"
                 ),
@@ -282,6 +195,7 @@ public partial class Shell
                 )
             );
         }
+        Insights(rows.Where(x => x.Result != "Dodge").ToList());
         Add(Text("History", 19));
         foreach (var x in rows.Take(100))
             Add(
@@ -297,6 +211,7 @@ public partial class Shell
     {
         if (section == "Notifications")
         {
+            AudioSettings();
             var sound = Input("Absolute path to a local WAV file", prefs.Sound, 390);
             Add(
                 Card(
@@ -321,6 +236,7 @@ public partial class Shell
             );
             return;
         }
+        DesktopSettings();
         var color = Input("Hex colour", prefs.Accent);
         Add(
             Card(
@@ -374,7 +290,9 @@ public partial class Shell
                 ),
                 Btn("Check for updates", CheckUpdates)
             ),
-            Text("Recall 0.1.0  ·  Close to tray. Use Quit in the tray to exit.")
+            Text(
+                $"Recall {typeof(App).Assembly.GetName().Version?.ToString(3)}  ·  Use Quit in the tray to exit."
+            )
         );
     }
 

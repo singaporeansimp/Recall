@@ -11,11 +11,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet test tests -c Release
-      - run: dotnet publish src -c Release -r win-x64 --self-contained true -o dist
+      - run: dotnet publish src -c Release -r win-x64 --self-contained true -p:Version=0.2.${{ github.run_number }} -o dist
       - run: |
           Copy-Item LICENSE dist/LICENSE.txt
           dotnet tool install --global vpk --version 1.2.0
-          vpk pack --packId Recall --packVersion 0.1.${{ github.run_number }} --packDir dist --mainExe Recall.exe --icon src/icon.ico
+          vpk pack --packId Recall --packVersion 0.2.${{ github.run_number }} --packDir dist --mainExe Recall.exe --icon src/icon.ico
       - uses: actions/upload-artifact@v4
         with:
           name: Recall-win-x64

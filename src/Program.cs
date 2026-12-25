@@ -59,6 +59,12 @@ public class App : Application
             var toggle = new NativeMenuItem("Toggle auto-accept");
             toggle.Click += (_, _) => window.Toggle();
             menu.Add(toggle);
+            var panic = new NativeMenuItem("Pause immediately");
+            panic.Click += (_, _) => window.Emergency();
+            menu.Add(panic);
+            var compact = new NativeMenuItem("Compact mode");
+            compact.Click += (_, _) => window.Compact();
+            menu.Add(compact);
             bool quitting = false;
             var exit = new NativeMenuItem("Quit");
             exit.Click += (_, _) =>
@@ -70,12 +76,17 @@ public class App : Application
             TrayIcon.SetIcons(this, new TrayIcons { tray });
             window.Closing += (_, e) =>
             {
-                if (!quitting && e.CloseReason == WindowCloseReason.WindowClosing)
+                if (
+                    !quitting
+                    && window.CloseToTray
+                    && e.CloseReason == WindowCloseReason.WindowClosing
+                )
                 {
                     e.Cancel = true;
                     window.Hide();
                 }
             };
+            desktop.ShutdownMode = Avalonia.Controls.ShutdownMode.OnMainWindowClose;
             var builder = Host.CreateEmptyApplicationBuilder(new());
             builder.Services.AddSingleton(window.Gate);
             builder.Services.AddSingleton<Action<Frame, string>>(
@@ -151,7 +162,7 @@ public static class Alerts
                 TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             },
         };
-        if (toast.Screens.Primary is { } s)
+        if ((toast.Screens.All.ElementAtOrDefault(p.Monitor) ?? toast.Screens.Primary) is { } s)
             toast.Position = new(
                 s.WorkingArea.Right - (int)(400 * s.Scaling),
                 s.WorkingArea.Bottom - (int)(125 * s.Scaling)

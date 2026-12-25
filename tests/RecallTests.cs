@@ -163,6 +163,10 @@ public class RecallTests
             var name in new[]
             {
                 "Profiles",
+                "Ready checks",
+                "Live draft",
+                "Diagnostics",
+                "Tier list",
                 "Champion pool",
                 "Mayhem",
                 "Statistics",

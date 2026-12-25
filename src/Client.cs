@@ -20,13 +20,63 @@ public record Frame(
     string Game = "",
     string Rank = "",
     int? Points = null,
-    string Result = ""
+    string Result = "",
+    DraftState? Draft = null,
+    Inventory? Gear = null,
+    bool Streaming = false,
+    int? PartySize = null,
+    GameDetails? Stats = null,
+    string Assignment = "",
+    Entry[]? History = null,
+    string[]? EndpointHealth = null
 );
 
 public sealed class ReadyGate
 {
     readonly object sync = new();
     CancellationTokenSource lifetime = new();
+    public volatile AcceptOptions Policy = new() { PauseFailure = false };
+    public string State { get; private set; } = "Disabled";
+    public DateTimeOffset ArmedAt { get; private set; }
+    public string Queue { get; private set; } = "";
+    public int? Party { get; private set; }
+    public string? Paused { get; private set; }
+    string previous = "";
+
+    public void Pause(string reason)
+    {
+        lock (sync)
+        {
+            Enabled = false;
+            Paused = reason;
+            State = reason;
+        }
+    }
+
+    public void Context(string phase, string queue, int? party)
+    {
+        lock (sync)
+        {
+            Queue = queue;
+            Party = party;
+            if (enabled && previous == "ChampSelect" && phase == "Matchmaking" && Policy.PauseDodge)
+                Pause("Paused after dodge");
+            previous = phase;
+            if (!enabled)
+                return;
+            var reason = Policy.Block(queue, party, ArmedAt, DateTimeOffset.UtcNow);
+            if (reason == "Timer expired")
+                Pause(reason);
+            else
+                State =
+                    reason != "" ? reason
+                    : phase == "ReadyCheck" && done ? "Answered"
+                    : "Armed";
+        }
+    }
+
+    bool Blocked() => Policy.Block(Queue, Party, ArmedAt, DateTimeOffset.UtcNow) != "";
+
     bool enabled,
         done,
         busy;
@@ -42,6 +92,11 @@ public sealed class ReadyGate
         {
             lock (sync)
             {
+                if (value && !enabled)
+                    ArmedAt = DateTimeOffset.UtcNow;
+                if (value)
+                    Paused = null;
+                State = value ? "Armed" : "Disabled";
                 enabled = value;
                 if (!value)
                 {
@@ -78,7 +133,7 @@ public sealed class ReadyGate
                 attempts = 0;
                 return "";
             }
-            if (!enabled || done || busy)
+            if (!enabled || done || busy || Blocked())
                 return "";
             busy = true;
             linked = CancellationTokenSource.CreateLinkedTokenSource(stop, lifetime.Token);
@@ -96,14 +151,31 @@ public sealed class ReadyGate
             Task<bool> post;
             lock (sync)
             {
-                if (!enabled || linked.IsCancellationRequested)
+                if (!enabled || linked.IsCancellationRequested || Blocked())
                     return "";
                 if (attempts >= 3)
                     return "";
                 attempts++;
                 post = accept(linked.Token);
             }
-            done = await post;
+            try
+            {
+                done = await post;
+            }
+            catch
+            {
+                if (Policy.PauseFailure && !linked.IsCancellationRequested)
+                    Pause("Acceptance unconfirmed");
+                throw;
+            }
+            if (done)
+            {
+                State = "Accepted";
+                if (Policy.Once)
+                    Pause("Next match accepted");
+            }
+            else if (Policy.PauseFailure)
+                Pause("Acceptance failed");
             return done ? "Match accepted" : "Accept failed · check League";
         }
         catch (OperationCanceledException) when (linked.IsCancellationRequested)
@@ -122,7 +194,8 @@ public sealed class ReadyGate
 public sealed class League : IDisposable
 {
     readonly HttpClient http;
-    readonly ClientWebSocket ws = new();
+    ClientWebSocket ws = new();
+    public bool Streaming => ws.State == WebSocketState.Open;
     readonly string auth;
     readonly int port;
     readonly Channel<bool> wake = Channel.CreateBounded<bool>(1);
@@ -187,9 +260,21 @@ public sealed class League : IDisposable
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic", auth);
     }
 
+    readonly Dictionary<string, string> errors = new();
+    public string[] Health => errors.Values.ToArray();
+
     public async Task<JsonNode?> Read(string path, CancellationToken ct)
     {
+        string endpoint = System.Text.RegularExpressions.Regex.Replace(
+            path.Split('?')[0],
+            @"/[0-9]+(?=/|$)",
+            "/{id}"
+        );
         using var r = await http.GetAsync(path, ct);
+        if (!r.IsSuccessStatusCode)
+            errors[endpoint] = endpoint + "   HTTP " + (int)r.StatusCode;
+        else
+            errors.Remove(endpoint);
         if (r.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             throw new UnauthorizedAccessException();
         if (!r.IsSuccessStatusCode)
@@ -211,6 +296,26 @@ public sealed class League : IDisposable
     }
 
     public async Task Watch(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            await Subscribe(ct);
+            if (ct.IsCancellationRequested)
+                return;
+            ws.Dispose();
+            ws = new();
+            try
+            {
+                await Task.Delay(5000, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    async Task Subscribe(CancellationToken ct)
     {
         try
         {
@@ -265,7 +370,12 @@ public sealed class League : IDisposable
 
 public sealed class MonitorService(ReadyGate gate, Action<Frame, string> update) : BackgroundService
 {
-    public static Frame Decode(JsonNode session, JsonNode? draft, string account)
+    public static Frame Decode(
+        JsonNode session,
+        JsonNode? draft,
+        string account,
+        JsonNode? pickable = null
+    )
     {
         var data = session["gameData"];
         var queue = data?["queue"];
@@ -284,7 +394,9 @@ public sealed class MonitorService(ReadyGate gate, Action<Frame, string> update)
             Catalog.Name(self?["championId"]),
             Names(team),
             Names(draft?["benchChampions"] as JsonArray ?? new()),
-            data?["gameId"]?.ToString() ?? ""
+            data?["gameId"]?.ToString() ?? "",
+            Draft: DraftState.Parse(draft, self, pickable),
+            Assignment: self?["roleAssignment"]?.ToString() ?? ""
         );
     }
 
@@ -311,6 +423,28 @@ public sealed class MonitorService(ReadyGate gate, Action<Frame, string> update)
                     result = "";
                 int? points = null;
                 var refresh = DateTime.MinValue;
+                var gear = Inventory.Empty;
+                string patch = "";
+                int? party = null;
+                string first = "",
+                    second = "";
+                JsonNode? available = null;
+                var aux = DateTime.MinValue;
+                var rankDue = DateTime.MinValue;
+                string synced = "";
+                async Task<JsonNode?> Optional(string path)
+                {
+                    using var t = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                    t.CancelAfter(1250);
+                    try
+                    {
+                        return await api.Read(path, t.Token);
+                    }
+                    catch (Exception) when (!stop.IsCancellationRequested)
+                    {
+                        return null;
+                    }
+                }
                 try
                 {
                     while (!stop.IsCancellationRequested && League.Discover() == key)
@@ -318,26 +452,96 @@ public sealed class MonitorService(ReadyGate gate, Action<Frame, string> update)
                         var session = await api.Read("lol-gameflow/v1/session", stop)
                             ?? throw new IOException();
                         var phase = session["phase"]?.ToString() ?? "Unknown";
+                        var queue = session["gameData"]?["queue"]?["id"]?.ToString() ?? "";
+                        if (
+                            (
+                                phase is "Lobby" or "Matchmaking"
+                                || phase == "ReadyCheck" && gate.Policy.Party != "Any"
+                            ) && (previous != phase || DateTime.UtcNow >= aux)
+                        )
+                        {
+                            var lobby = await Optional("lol-lobby/v2/lobby");
+                            party = (lobby?["members"] as JsonArray)?.Count;
+                            if (lobby?["localMember"] is { } me)
+                            {
+                                first = me["firstPositionPreference"]?.ToString().ToUpperInvariant()
+                                    ?? "";
+                                second = me["secondPositionPreference"]
+                                    ?.ToString()
+                                    .ToUpperInvariant()
+                                    ?? "";
+                            }
+                            aux = DateTime.UtcNow.AddSeconds(5);
+                        }
+                        gate.Context(phase, queue, party);
                         var note = await gate.Observe(phase, api.Check, api.Accept, stop);
                         var draft =
                             phase == "ChampSelect"
                                 ? await api.Read("lol-champ-select/v1/session", stop)
                                 : null;
-                        var frame = Decode(session, draft, account);
+                        if (phase != "ChampSelect")
+                            available = null;
+                        else if (previous != phase || DateTime.UtcNow >= aux)
+                        {
+                            available = await Optional("lol-champ-select/v1/pickable-champion-ids");
+                            var pages = await Optional("lol-perks/v1/pages");
+                            if (pages != null)
+                                gear = Inventory.Parse(pages, null, patch) with
+                                {
+                                    Skins = gear.Skins,
+                                };
+                            aux = DateTime.UtcNow.AddSeconds(4);
+                        }
+                        var frame = Decode(session, draft, account, available);
                         if (
                             phase != "ReadyCheck"
                             && (
                                 DateTime.UtcNow >= refresh
+                                || phase == "Lobby" && previous != phase
+                                || phase == "EndOfGame"
+                                    && DateTime.UtcNow >= rankDue
+                                    && result == ""
                                 || phase == "EndOfGame" && previous != phase
                             )
                         )
                         {
                             refresh = DateTime.UtcNow.AddSeconds(30);
-                            var user = await api.Read("lol-summoner/v1/current-summoner", stop);
+                            var user = await Optional("lol-summoner/v1/current-summoner");
                             var name = user?["gameName"]?.ToString();
                             if (name != null)
-                                account = name + "#" + user?["tagLine"];
-                            var stats = await api.Read("lol-ranked/v1/current-ranked-stats", stop);
+                            {
+                                var nextAccount = name + "#" + user?["tagLine"];
+                                if (account != "" && nextAccount != account)
+                                {
+                                    gear = Inventory.Empty;
+                                    first = second = "";
+                                    party = null;
+                                    synced = "";
+                                }
+                                account = nextAccount;
+                            }
+                            if (name == null && phase == "Lobby")
+                            {
+                                account = "";
+                                gear = Inventory.Empty;
+                            }
+                            if (patch == "")
+                                patch = (await Optional("lol-patch/v1/game-version"))?.ToString()
+                                    ?? "";
+                            if (
+                                user?["summonerId"] is { } sid
+                                && long.TryParse(sid.ToString(), out var id)
+                                && phase is ("Lobby" or "None" or "MainMenu")
+                            )
+                            {
+                                var pages = await Optional("lol-perks/v1/pages");
+                                var skins = await Optional(
+                                    $"lol-champions/v1/inventories/{id}/skins-minimal"
+                                );
+                                gear = Inventory.Parse(pages, skins, patch);
+                            }
+                            rankDue = DateTime.UtcNow.AddSeconds(4);
+                            var stats = await Optional("lol-ranked/v1/current-ranked-stats");
                             var solo = stats?["queueMap"]?["RANKED_SOLO_5x5"];
                             rank =
                                 solo == null
@@ -347,12 +551,16 @@ public sealed class MonitorService(ReadyGate gate, Action<Frame, string> update)
                                 ? lp
                                 : null;
                         }
+                        GameDetails? detail = null;
                         if (phase != "EndOfGame")
                             result = "";
                         else if (result == "")
                         {
                             var stats = await api.Read("lol-end-of-game/v1/eog-stats-block", stop);
                             var player = stats?["localPlayer"];
+                            detail = GameDetails.Decode(stats, player);
+                            if (stats?["gameId"] is { } gid)
+                                frame = frame with { Game = gid.ToString() };
                             var teams = stats?["teams"] as JsonArray;
                             var own = teams?.FirstOrDefault(t =>
                                 player?["teamId"] != null
@@ -366,6 +574,42 @@ public sealed class MonitorService(ReadyGate gate, Action<Frame, string> update)
                             if (bool.TryParse(win, out var victory))
                                 result = victory ? "Win" : "Loss";
                         }
+                        Entry[]? history = null;
+                        if (
+                            phase == "Lobby"
+                            && account != ""
+                            && (account != synced || previous == "EndOfGame")
+                        )
+                        {
+                            try
+                            {
+                                history = History.Parse(
+                                    await Optional(
+                                        "lol-match-history/v1/products/lol/current-summoner/matches?begIndex=0&endIndex=19"
+                                    ),
+                                    account
+                                );
+                                synced = account;
+                            }
+                            catch (Exception) when (!stop.IsCancellationRequested)
+                            {
+                                history = null;
+                            }
+                        }
+                        if (phase == "InProgress")
+                            synced = "";
+                        if (frame.Role != "" && first != "" && second != "")
+                        {
+                            var role = frame.Role.ToUpperInvariant();
+                            frame = frame with
+                            {
+                                Assignment =
+                                    first == role ? "Primary"
+                                    : second == role ? "Secondary"
+                                    : first == "FILL" || second == "FILL" ? "Fill"
+                                    : "Autofill",
+                            };
+                        }
                         update(
                             frame with
                             {
@@ -373,6 +617,12 @@ public sealed class MonitorService(ReadyGate gate, Action<Frame, string> update)
                                 Rank = rank,
                                 Points = points,
                                 Result = result,
+                                Gear = gear,
+                                PartySize = party,
+                                Streaming = api.Streaming,
+                                Stats = detail,
+                                History = history,
+                                EndpointHealth = api.Health,
                             },
                             note
                         );

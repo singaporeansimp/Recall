@@ -118,8 +118,10 @@ public partial class Shell : Window
     {
         store = data;
         prefs = store.Open();
+        Reference.Load(store);
+        Gate.Policy = prefs.Rules;
         journal = new(store.PathFor("history.sqlite"));
-        session = new(journal);
+        session = new(journal, prefs);
         Title = "Recall  /  League companion";
         Width = 1080;
         Height = 765;
@@ -129,7 +131,8 @@ public partial class Shell : Window
         auto.IsChecked = Gate.Enabled = prefs.AutoAccept;
         auto.IsCheckedChanged += (_, _) =>
         {
-            Gate.Enabled = prefs.AutoAccept = auto.IsChecked == true;
+            Gate.Enabled = auto.IsChecked == true;
+            prefs.AutoAccept = Gate.Enabled && !prefs.Rules.Once && prefs.Rules.Minutes == 0;
             Save();
         };
         var brand = Text("R E C A L L", 23);
@@ -141,9 +144,13 @@ public partial class Shell : Window
             var item in new[]
             {
                 "Overview",
+                "Ready checks",
+                "Live draft",
                 "Profiles",
                 "Champion pool",
                 "Mayhem",
+                "Tier list",
+                "Diagnostics",
                 "Statistics",
                 "Notifications",
                 "Stream & settings",
@@ -159,7 +166,7 @@ public partial class Shell : Window
         {
             Child = new ThemeVariantScope
             {
-                Child = nav,
+                Child = new ScrollViewer { Content = nav },
                 RequestedThemeVariant = ThemeVariant.Dark,
             },
             Background = Brush.Parse("#171F31"),
@@ -169,7 +176,7 @@ public partial class Shell : Window
         DockPanel.SetDock(rail, Dock.Left);
         root.Children.Add(rail);
         root.Children.Add(new ScrollViewer { Content = page });
-        Content = root;
+        Content = desktopRoot = new LayoutTransformControl { Child = root };
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "overlay.html"),
             store.PathFor("overlay.html"),
@@ -182,6 +189,7 @@ public partial class Shell : Window
         clock.Tick += (_, _) =>
         {
             Draw();
+            TickDesktop();
             if (prefs.Overlay && session.Queued != null)
                 try
                 {
@@ -192,6 +200,7 @@ public partial class Shell : Window
                     Report(e);
                 }
         };
+        InitDesktop();
         clock.Start();
     }
 
@@ -205,6 +214,7 @@ public partial class Shell : Window
 
     public void Cleanup()
     {
+        EndDesktop();
         clock.Stop();
         journal.Dispose();
         prefs.Overlay = false;
@@ -214,20 +224,15 @@ public partial class Shell : Window
     public void Report(Exception e)
     {
         notice.Text = "Action failed · " + e.GetType().Name;
-        try
-        {
-            File.AppendAllText(
-                store.PathFor("diagnostics.log"),
-                DateTime.UtcNow.ToString("O") + " " + e.GetType().Name + Environment.NewLine
-            );
-        }
-        catch (IOException) { }
+        LogHealth(session.Current, e.GetType().Name);
     }
 
     void Save()
     {
         try
         {
+            Gate.Policy = prefs.Rules;
+            prefs.AutoAccept = Gate.Enabled && !prefs.Rules.Once && prefs.Rules.Minutes == 0;
             store.Save(prefs);
             notice.Text = "Settings saved";
             Alerts.WriteOverlay(store, prefs, session);
@@ -242,8 +247,8 @@ public partial class Shell : Window
     void Draw()
     {
         var f = session.Current;
-        var p = prefs.Select(f);
-        status.Text = f.Phase;
+        var p = prefs.Select(f).Live(f.Role);
+        status.Text = f.Phase + "   /   " + (Gate.Enabled ? Gate.State : Gate.Paused ?? "Off");
         phase.Text =
             f.Phase
             + (
@@ -276,7 +281,9 @@ public partial class Shell : Window
                 "\n"
                 + string.Join(
                     "  ·  ",
-                    new[] { pick.Runes, pick.Spells, pick.Skin, pick.Build }.Where(x => x != "")
+                    new[] { pick.Variant, pick.Runes, pick.Spells, pick.Skin, pick.Build }.Where(
+                        x => x != ""
+                    )
                 );
         team.Text =
             f.Team == "" ? "Waiting for picks" : f.Team + "\n" + Catalog.Composition(f.Team);
@@ -298,10 +305,12 @@ public partial class Shell : Window
 
     public void Refresh(Frame f, string note)
     {
-        var p = prefs.Select(f);
+        var p = prefs.Select(f).Live(f.Role);
         if (session.Current.Phase != f.Phase)
             lastNotice = "";
+        var prev = session.Current;
         var events = session.Apply(f).ToList();
+        OnUpdate(prev, f, events);
         if (note != "")
         {
             notice.Text = note;
@@ -327,7 +336,7 @@ public partial class Shell : Window
     {
         try
         {
-            Alerts.Local(prefs, message);
+            SendLocal(message);
             if (prefs.Remote)
                 await Alerts.Send(message);
         }
@@ -357,10 +366,22 @@ public partial class Shell : Window
                     Card(Text("ACTIVE PROFILE", 12), active),
                     Card(Text("YOUR TEAM", 12), team, Text("BENCH", 12), bench),
                     Text(
-                        "Auto-accept responds to unanswered ready checks across all queues. Pick and ban decisions stay in League.",
+                        "Choose queue and party filters under Ready checks. Pick and ban decisions stay in League.",
                         13
                     )
                 );
+                break;
+            case "Ready checks":
+                ReadySettings();
+                break;
+            case "Live draft":
+                DraftView();
+                break;
+            case "Diagnostics":
+                Diagnostics();
+                break;
+            case "Tier list":
+                TierList();
                 break;
             case "Profiles":
                 Profiles();
@@ -408,15 +429,41 @@ public partial class Shell : Window
             )
         );
         var p = Editing;
+        var modes = Modes.Names.ToDictionary();
+        if (!modes.ContainsKey(p.Queue))
+            modes[p.Queue] = p.Queue;
+        var queue = Choice(modes.Values, modes[p.Queue]);
+        var queueSearch = Input("Filter queues");
+        queueSearch.TextChanged += (_, _) =>
+        {
+            queue.ItemsSource = modes
+                .Values.Where(v => v.Contains(Val(queueSearch), StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            queue.SelectedIndex = queue.ItemCount > 0 ? 0 : -1;
+        };
+        var roles = Modes.Roles.ToDictionary();
+        roles[""] = "All role tabs";
+        if (!roles.ContainsKey(p.Role))
+            roles[p.Role] = p.Role;
+        var role = Choice(roles.Values, roles[p.Role]);
+        var known = Choice(
+            prefs.Accounts.Append("Shared").Distinct(),
+            p.Account == "" ? "Shared" : p.Account
+        );
         TextBox name = Input("Profile name", p.Name),
             account = Input("Game name#tag", p.Account),
-            queue = Input("Mode or queue ID", p.Queue),
-            role = Input("Role", p.Role),
             bans = Input("Bans", p.Bans, 320);
+        known.SelectionChanged += (_, _) =>
+            account.Text = Chosen(known) == "Shared" ? "" : Chosen(known);
         var alerts = new CheckBox { Content = "Alerts for this profile", IsChecked = p.Alerts };
         void Commit(bool copy)
         {
             string n = Val(name);
+            if (queue.SelectedIndex < 0)
+            {
+                notice.Text = "Select a queue";
+                return;
+            }
             if (
                 n == ""
                 || prefs.Profiles.Any(x =>
@@ -430,13 +477,15 @@ public partial class Shell : Window
             var edit = new Profile(
                 n,
                 Val(account),
-                Val(queue),
-                Val(role),
+                modes.First(x => x.Value == Chosen(queue)).Key,
+                roles.First(x => x.Value == Chosen(role)).Key,
                 Val(bans),
                 alerts.IsChecked == true
             )
             {
                 Pool = [.. p.Pool],
+                Positions = p.Copy().Positions,
+                RoleBans = p.Copy().RoleBans,
             };
             if (copy)
                 prefs.Profiles.Add(edit);
@@ -460,14 +509,15 @@ public partial class Shell : Window
             Card(
                 Text("Profile details", 19),
                 Text(
-                    "Leave filters empty for any account, mode or role. Example: 420 and BOTTOM.",
+                    "Choose All role tabs to manage a whole queue. A position filter confines the entire profile to one assigned role.",
                     13
                 ),
                 Row(
                     Col(Text("Name"), name),
+                    Col(Text("Saved accounts"), known),
                     Col(Text("Riot ID"), account),
-                    Col(Text("Queue"), queue),
-                    Col(Text("Position"), role)
+                    Col(Text("Queue"), queueSearch, queue),
+                    Col(Text("Position filter"), role)
                 ),
                 Row(bans, alerts),
                 Row(
