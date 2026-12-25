@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8">
+<style>
+body{margin:0;font:600 24px 'Segoe UI',sans-serif;color:white}
+aside{display:inline-flex;align-items:center;gap:24px;padding:15px 24px;background:#0d1626ed;border-radius:16px;border-left:5px solid var(--a)}
+b{color:var(--a);letter-spacing:3px;font-size:16px}
+small{color:#bdc9da}
+</style>
+<aside hidden><b>RECALL</b><span></span><small></small></aside>
+<script>
+let panel=document.querySelector('aside');panel.style.display='none';
+function render(s){
+panel.style.display=s.enabled?'inline-flex':'none';
+panel.style.setProperty('--a',s.color);
+panel.querySelector('span').textContent=s.score;
+panel.querySelector('small').textContent=[s.rank,s.phase,s.timer].filter(Boolean).join('   ·   ');
+}
+function refresh(){let tag=document.createElement('script');tag.src='status.js?t='+Date.now();tag.onload=tag.onerror=()=>tag.remove();document.head.append(tag)}
+refresh();setInterval(refresh,1000)
+</script>

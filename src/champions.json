@@ -1,0 +1,997 @@
+{
+ "1": [
+  "Annie",
+  "Annie",
+  "Mage",
+  "Support"
+ ],
+ "10": [
+  "Kayle",
+  "Kayle",
+  "Marksman",
+  "Mage"
+ ],
+ "101": [
+  "Xerath",
+  "Xerath",
+  "Mage",
+  "Support"
+ ],
+ "102": [
+  "Shyvana",
+  "Shyvana",
+  "Fighter",
+  "Tank"
+ ],
+ "103": [
+  "Ahri",
+  "Ahri",
+  "Mage",
+  "Assassin"
+ ],
+ "104": [
+  "Graves",
+  "Graves",
+  "Marksman"
+ ],
+ "105": [
+  "Fizz",
+  "Fizz",
+  "Assassin",
+  "Fighter"
+ ],
+ "106": [
+  "Volibear",
+  "Volibear",
+  "Fighter",
+  "Tank"
+ ],
+ "107": [
+  "Rengar",
+  "Rengar",
+  "Assassin",
+  "Fighter"
+ ],
+ "11": [
+  "Master Yi",
+  "MasterYi",
+  "Fighter",
+  "Assassin"
+ ],
+ "110": [
+  "Varus",
+  "Varus",
+  "Marksman",
+  "Mage"
+ ],
+ "111": [
+  "Nautilus",
+  "Nautilus",
+  "Tank",
+  "Support"
+ ],
+ "112": [
+  "Viktor",
+  "Viktor",
+  "Mage"
+ ],
+ "113": [
+  "Sejuani",
+  "Sejuani",
+  "Tank"
+ ],
+ "114": [
+  "Fiora",
+  "Fiora",
+  "Fighter",
+  "Assassin"
+ ],
+ "115": [
+  "Ziggs",
+  "Ziggs",
+  "Mage"
+ ],
+ "117": [
+  "Lulu",
+  "Lulu",
+  "Support",
+  "Mage"
+ ],
+ "119": [
+  "Draven",
+  "Draven",
+  "Marksman"
+ ],
+ "12": [
+  "Alistar",
+  "Alistar",
+  "Tank",
+  "Support"
+ ],
+ "120": [
+  "Hecarim",
+  "Hecarim",
+  "Fighter",
+  "Tank"
+ ],
+ "121": [
+  "Kha'Zix",
+  "Khazix",
+  "Assassin"
+ ],
+ "122": [
+  "Darius",
+  "Darius",
+  "Fighter",
+  "Tank"
+ ],
+ "126": [
+  "Jayce",
+  "Jayce",
+  "Fighter",
+  "Marksman"
+ ],
+ "127": [
+  "Lissandra",
+  "Lissandra",
+  "Mage"
+ ],
+ "13": [
+  "Ryze",
+  "Ryze",
+  "Mage"
+ ],
+ "131": [
+  "Diana",
+  "Diana",
+  "Fighter",
+  "Assassin"
+ ],
+ "133": [
+  "Quinn",
+  "Quinn",
+  "Marksman",
+  "Assassin"
+ ],
+ "134": [
+  "Syndra",
+  "Syndra",
+  "Mage"
+ ],
+ "136": [
+  "Aurelion Sol",
+  "AurelionSol",
+  "Mage"
+ ],
+ "14": [
+  "Sion",
+  "Sion",
+  "Tank",
+  "Fighter"
+ ],
+ "141": [
+  "Kayn",
+  "Kayn",
+  "Fighter",
+  "Assassin"
+ ],
+ "142": [
+  "Zoe",
+  "Zoe",
+  "Mage"
+ ],
+ "143": [
+  "Zyra",
+  "Zyra",
+  "Mage",
+  "Support"
+ ],
+ "145": [
+  "Kai'Sa",
+  "Kaisa",
+  "Marksman",
+  "Mage"
+ ],
+ "147": [
+  "Seraphine",
+  "Seraphine",
+  "Support",
+  "Mage"
+ ],
+ "15": [
+  "Sivir",
+  "Sivir",
+  "Marksman"
+ ],
+ "150": [
+  "Gnar",
+  "Gnar",
+  "Fighter",
+  "Tank"
+ ],
+ "154": [
+  "Zac",
+  "Zac",
+  "Tank",
+  "Fighter"
+ ],
+ "157": [
+  "Yasuo",
+  "Yasuo",
+  "Fighter",
+  "Assassin"
+ ],
+ "16": [
+  "Soraka",
+  "Soraka",
+  "Support",
+  "Mage"
+ ],
+ "161": [
+  "Vel'Koz",
+  "Velkoz",
+  "Mage",
+  "Support"
+ ],
+ "163": [
+  "Taliyah",
+  "Taliyah",
+  "Mage",
+  "Support"
+ ],
+ "164": [
+  "Camille",
+  "Camille",
+  "Fighter",
+  "Assassin"
+ ],
+ "166": [
+  "Akshan",
+  "Akshan",
+  "Marksman",
+  "Assassin"
+ ],
+ "17": [
+  "Teemo",
+  "Teemo",
+  "Marksman",
+  "Mage"
+ ],
+ "18": [
+  "Tristana",
+  "Tristana",
+  "Marksman",
+  "Assassin"
+ ],
+ "19": [
+  "Warwick",
+  "Warwick",
+  "Fighter",
+  "Tank"
+ ],
+ "2": [
+  "Olaf",
+  "Olaf",
+  "Fighter",
+  "Tank"
+ ],
+ "20": [
+  "Nunu & Willump",
+  "Nunu",
+  "Tank",
+  "Mage"
+ ],
+ "200": [
+  "Bel'Veth",
+  "Belveth",
+  "Fighter"
+ ],
+ "201": [
+  "Braum",
+  "Braum",
+  "Tank",
+  "Support"
+ ],
+ "202": [
+  "Jhin",
+  "Jhin",
+  "Marksman",
+  "Mage"
+ ],
+ "203": [
+  "Kindred",
+  "Kindred",
+  "Marksman"
+ ],
+ "21": [
+  "Miss Fortune",
+  "MissFortune",
+  "Marksman",
+  "Mage"
+ ],
+ "22": [
+  "Ashe",
+  "Ashe",
+  "Marksman",
+  "Support"
+ ],
+ "221": [
+  "Zeri",
+  "Zeri",
+  "Marksman"
+ ],
+ "222": [
+  "Jinx",
+  "Jinx",
+  "Marksman"
+ ],
+ "223": [
+  "Tahm Kench",
+  "TahmKench",
+  "Tank",
+  "Support"
+ ],
+ "23": [
+  "Tryndamere",
+  "Tryndamere",
+  "Fighter",
+  "Assassin"
+ ],
+ "233": [
+  "Briar",
+  "Briar",
+  "Fighter",
+  "Assassin"
+ ],
+ "234": [
+  "Viego",
+  "Viego",
+  "Fighter",
+  "Assassin"
+ ],
+ "235": [
+  "Senna",
+  "Senna",
+  "Support",
+  "Marksman"
+ ],
+ "236": [
+  "Lucian",
+  "Lucian",
+  "Marksman",
+  "Assassin"
+ ],
+ "238": [
+  "Zed",
+  "Zed",
+  "Assassin"
+ ],
+ "24": [
+  "Jax",
+  "Jax",
+  "Fighter"
+ ],
+ "240": [
+  "Kled",
+  "Kled",
+  "Fighter"
+ ],
+ "245": [
+  "Ekko",
+  "Ekko",
+  "Assassin",
+  "Mage"
+ ],
+ "246": [
+  "Qiyana",
+  "Qiyana",
+  "Assassin"
+ ],
+ "25": [
+  "Morgana",
+  "Morgana",
+  "Support",
+  "Mage"
+ ],
+ "254": [
+  "Vi",
+  "Vi",
+  "Fighter",
+  "Assassin"
+ ],
+ "26": [
+  "Zilean",
+  "Zilean",
+  "Support",
+  "Mage"
+ ],
+ "266": [
+  "Aatrox",
+  "Aatrox",
+  "Fighter"
+ ],
+ "267": [
+  "Nami",
+  "Nami",
+  "Support",
+  "Mage"
+ ],
+ "268": [
+  "Azir",
+  "Azir",
+  "Mage",
+  "Marksman"
+ ],
+ "27": [
+  "Singed",
+  "Singed",
+  "Tank",
+  "Mage"
+ ],
+ "28": [
+  "Evelynn",
+  "Evelynn",
+  "Assassin",
+  "Mage"
+ ],
+ "29": [
+  "Twitch",
+  "Twitch",
+  "Marksman",
+  "Assassin"
+ ],
+ "3": [
+  "Galio",
+  "Galio",
+  "Tank",
+  "Mage"
+ ],
+ "30": [
+  "Karthus",
+  "Karthus",
+  "Mage"
+ ],
+ "31": [
+  "Cho'Gath",
+  "Chogath",
+  "Tank",
+  "Mage"
+ ],
+ "32": [
+  "Amumu",
+  "Amumu",
+  "Tank",
+  "Support"
+ ],
+ "33": [
+  "Rammus",
+  "Rammus",
+  "Tank"
+ ],
+ "34": [
+  "Anivia",
+  "Anivia",
+  "Mage"
+ ],
+ "35": [
+  "Shaco",
+  "Shaco",
+  "Assassin"
+ ],
+ "350": [
+  "Yuumi",
+  "Yuumi",
+  "Support",
+  "Mage"
+ ],
+ "36": [
+  "Dr. Mundo",
+  "DrMundo",
+  "Tank",
+  "Fighter"
+ ],
+ "360": [
+  "Samira",
+  "Samira",
+  "Marksman",
+  "Assassin"
+ ],
+ "37": [
+  "Sona",
+  "Sona",
+  "Support",
+  "Mage"
+ ],
+ "38": [
+  "Kassadin",
+  "Kassadin",
+  "Assassin",
+  "Mage"
+ ],
+ "39": [
+  "Irelia",
+  "Irelia",
+  "Fighter",
+  "Assassin"
+ ],
+ "4": [
+  "Twisted Fate",
+  "TwistedFate",
+  "Mage",
+  "Marksman"
+ ],
+ "40": [
+  "Janna",
+  "Janna",
+  "Support",
+  "Mage"
+ ],
+ "41": [
+  "Gangplank",
+  "Gangplank",
+  "Fighter"
+ ],
+ "412": [
+  "Thresh",
+  "Thresh",
+  "Support",
+  "Tank"
+ ],
+ "42": [
+  "Corki",
+  "Corki",
+  "Marksman",
+  "Mage"
+ ],
+ "420": [
+  "Illaoi",
+  "Illaoi",
+  "Fighter",
+  "Tank"
+ ],
+ "421": [
+  "Rek'Sai",
+  "RekSai",
+  "Fighter",
+  "Tank"
+ ],
+ "427": [
+  "Ivern",
+  "Ivern",
+  "Support",
+  "Mage"
+ ],
+ "429": [
+  "Kalista",
+  "Kalista",
+  "Marksman"
+ ],
+ "43": [
+  "Karma",
+  "Karma",
+  "Mage",
+  "Support"
+ ],
+ "432": [
+  "Bard",
+  "Bard",
+  "Support",
+  "Mage"
+ ],
+ "44": [
+  "Taric",
+  "Taric",
+  "Support",
+  "Tank"
+ ],
+ "45": [
+  "Veigar",
+  "Veigar",
+  "Mage"
+ ],
+ "48": [
+  "Trundle",
+  "Trundle",
+  "Fighter",
+  "Tank"
+ ],
+ "497": [
+  "Rakan",
+  "Rakan",
+  "Support"
+ ],
+ "498": [
+  "Xayah",
+  "Xayah",
+  "Marksman"
+ ],
+ "5": [
+  "Xin Zhao",
+  "XinZhao",
+  "Fighter",
+  "Tank"
+ ],
+ "50": [
+  "Swain",
+  "Swain",
+  "Mage",
+  "Support"
+ ],
+ "51": [
+  "Caitlyn",
+  "Caitlyn",
+  "Marksman"
+ ],
+ "516": [
+  "Ornn",
+  "Ornn",
+  "Tank"
+ ],
+ "517": [
+  "Sylas",
+  "Sylas",
+  "Mage",
+  "Assassin"
+ ],
+ "518": [
+  "Neeko",
+  "Neeko",
+  "Mage",
+  "Support"
+ ],
+ "523": [
+  "Aphelios",
+  "Aphelios",
+  "Marksman"
+ ],
+ "526": [
+  "Rell",
+  "Rell",
+  "Tank",
+  "Support"
+ ],
+ "53": [
+  "Blitzcrank",
+  "Blitzcrank",
+  "Tank",
+  "Support"
+ ],
+ "54": [
+  "Malphite",
+  "Malphite",
+  "Tank",
+  "Mage"
+ ],
+ "55": [
+  "Katarina",
+  "Katarina",
+  "Assassin",
+  "Mage"
+ ],
+ "555": [
+  "Pyke",
+  "Pyke",
+  "Support",
+  "Assassin"
+ ],
+ "56": [
+  "Nocturne",
+  "Nocturne",
+  "Fighter",
+  "Assassin"
+ ],
+ "57": [
+  "Maokai",
+  "Maokai",
+  "Tank",
+  "Support"
+ ],
+ "58": [
+  "Renekton",
+  "Renekton",
+  "Fighter",
+  "Tank"
+ ],
+ "59": [
+  "Jarvan IV",
+  "JarvanIV",
+  "Fighter",
+  "Tank"
+ ],
+ "6": [
+  "Urgot",
+  "Urgot",
+  "Fighter",
+  "Tank"
+ ],
+ "60": [
+  "Elise",
+  "Elise",
+  "Assassin",
+  "Mage"
+ ],
+ "61": [
+  "Orianna",
+  "Orianna",
+  "Mage",
+  "Support"
+ ],
+ "62": [
+  "Wukong",
+  "MonkeyKing",
+  "Fighter",
+  "Tank"
+ ],
+ "63": [
+  "Brand",
+  "Brand",
+  "Mage",
+  "Support"
+ ],
+ "64": [
+  "Lee Sin",
+  "LeeSin",
+  "Fighter",
+  "Assassin"
+ ],
+ "67": [
+  "Vayne",
+  "Vayne",
+  "Marksman",
+  "Assassin"
+ ],
+ "68": [
+  "Rumble",
+  "Rumble",
+  "Fighter",
+  "Mage"
+ ],
+ "69": [
+  "Cassiopeia",
+  "Cassiopeia",
+  "Mage"
+ ],
+ "7": [
+  "LeBlanc",
+  "Leblanc",
+  "Assassin",
+  "Mage"
+ ],
+ "711": [
+  "Vex",
+  "Vex",
+  "Mage"
+ ],
+ "72": [
+  "Skarner",
+  "Skarner",
+  "Tank",
+  "Fighter"
+ ],
+ "74": [
+  "Heimerdinger",
+  "Heimerdinger",
+  "Mage",
+  "Support"
+ ],
+ "75": [
+  "Nasus",
+  "Nasus",
+  "Fighter",
+  "Tank"
+ ],
+ "76": [
+  "Nidalee",
+  "Nidalee",
+  "Assassin",
+  "Mage"
+ ],
+ "77": [
+  "Udyr",
+  "Udyr",
+  "Fighter",
+  "Tank"
+ ],
+ "777": [
+  "Yone",
+  "Yone",
+  "Fighter",
+  "Assassin"
+ ],
+ "78": [
+  "Poppy",
+  "Poppy",
+  "Tank",
+  "Fighter"
+ ],
+ "79": [
+  "Gragas",
+  "Gragas",
+  "Fighter",
+  "Mage"
+ ],
+ "799": [
+  "Ambessa",
+  "Ambessa",
+  "Fighter",
+  "Assassin"
+ ],
+ "8": [
+  "Vladimir",
+  "Vladimir",
+  "Mage",
+  "Fighter"
+ ],
+ "80": [
+  "Pantheon",
+  "Pantheon",
+  "Fighter",
+  "Assassin"
+ ],
+ "800": [
+  "Mel",
+  "Mel",
+  "Mage",
+  "Support"
+ ],
+ "804": [
+  "Yunara",
+  "Yunara",
+  "Marksman"
+ ],
+ "805": [
+  "Locke",
+  "Locke",
+  "Assassin",
+  "Mage"
+ ],
+ "81": [
+  "Ezreal",
+  "Ezreal",
+  "Marksman",
+  "Mage"
+ ],
+ "82": [
+  "Mordekaiser",
+  "Mordekaiser",
+  "Fighter",
+  "Mage"
+ ],
+ "83": [
+  "Yorick",
+  "Yorick",
+  "Fighter",
+  "Tank"
+ ],
+ "84": [
+  "Akali",
+  "Akali",
+  "Assassin"
+ ],
+ "85": [
+  "Kennen",
+  "Kennen",
+  "Mage"
+ ],
+ "86": [
+  "Garen",
+  "Garen",
+  "Fighter",
+  "Tank"
+ ],
+ "875": [
+  "Sett",
+  "Sett",
+  "Fighter",
+  "Tank"
+ ],
+ "876": [
+  "Lillia",
+  "Lillia",
+  "Fighter",
+  "Mage"
+ ],
+ "887": [
+  "Gwen",
+  "Gwen",
+  "Fighter"
+ ],
+ "888": [
+  "Renata Glasc",
+  "Renata",
+  "Support",
+  "Mage"
+ ],
+ "89": [
+  "Leona",
+  "Leona",
+  "Tank",
+  "Support"
+ ],
+ "893": [
+  "Aurora",
+  "Aurora",
+  "Mage",
+  "Assassin"
+ ],
+ "895": [
+  "Nilah",
+  "Nilah",
+  "Fighter",
+  "Assassin"
+ ],
+ "897": [
+  "K'Sante",
+  "KSante",
+  "Tank",
+  "Fighter"
+ ],
+ "9": [
+  "Fiddlesticks",
+  "Fiddlesticks",
+  "Mage",
+  "Support"
+ ],
+ "90": [
+  "Malzahar",
+  "Malzahar",
+  "Mage"
+ ],
+ "901": [
+  "Smolder",
+  "Smolder",
+  "Marksman",
+  "Mage"
+ ],
+ "902": [
+  "Milio",
+  "Milio",
+  "Support",
+  "Mage"
+ ],
+ "904": [
+  "Zaahen",
+  "Zaahen",
+  "Fighter"
+ ],
+ "91": [
+  "Talon",
+  "Talon",
+  "Assassin"
+ ],
+ "910": [
+  "Hwei",
+  "Hwei",
+  "Mage",
+  "Support"
+ ],
+ "92": [
+  "Riven",
+  "Riven",
+  "Fighter",
+  "Assassin"
+ ],
+ "950": [
+  "Naafiri",
+  "Naafiri",
+  "Assassin",
+  "Fighter"
+ ],
+ "96": [
+  "Kog'Maw",
+  "KogMaw",
+  "Marksman",
+  "Mage"
+ ],
+ "98": [
+  "Shen",
+  "Shen",
+  "Tank"
+ ],
+ "99": [
+  "Lux",
+  "Lux",
+  "Mage",
+  "Support"
+ ]
+}

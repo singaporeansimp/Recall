@@ -1,0 +1,542 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Platform.Storage;
+using Avalonia.Styling;
+using Avalonia.Threading;
+
+namespace Recall;
+
+public partial class Shell : Window
+{
+    readonly Store store;
+    readonly Journal journal;
+    readonly Session session;
+    readonly Preferences prefs;
+    public readonly ReadyGate Gate = new();
+    readonly StackPanel page = new() { Spacing = 15, Margin = new(32, 25) };
+    readonly StackPanel nav = new() { Spacing = 7, Margin = new(18, 24) };
+    readonly TextBlock status = Text("", 14),
+        notice = Text("", 13),
+        phase = Text("", 32),
+        details = Text(""),
+        team = Text(""),
+        summary = Text("", 19),
+        bench = Text(""),
+        active = Text("");
+    readonly ToggleSwitch auto = new()
+    {
+        OnContent = "Auto-accept on",
+        OffContent = "Auto-accept off",
+    };
+    readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(1) };
+    string section = "Overview";
+    string lastBench = "";
+    Profile Editing => prefs.Profiles.Single(x => x.Name == prefs.Active);
+    static readonly IBrush mint = Brush.Parse("#68E6C6");
+
+    static TextBlock Text(string t, int size = 15) =>
+        new()
+        {
+            Text = t,
+            FontSize = size,
+            TextWrapping = TextWrapping.Wrap,
+            FontWeight = size >= 18 ? FontWeight.SemiBold : FontWeight.Normal,
+        };
+
+    static StackPanel Col(params Control[] controls)
+    {
+        var x = new StackPanel { Spacing = 9 };
+        foreach (var c in controls)
+            x.Children.Add(c);
+        return x;
+    }
+
+    static WrapPanel Row(params Control[] controls)
+    {
+        var x = new WrapPanel();
+        foreach (var c in controls)
+        {
+            c.Margin = new(0, 0, 10, 7);
+            x.Children.Add(c);
+        }
+        return x;
+    }
+
+    static Border Card(params Control[] controls) =>
+        new()
+        {
+            Child = Col(controls),
+            Background = Brush.Parse("#147994BD"),
+            Padding = new(20),
+            CornerRadius = new(14),
+        };
+
+    static TextBox Input(string hint, string? val = "", int width = 185) =>
+        new()
+        {
+            Watermark = hint,
+            Text = val,
+            Width = width,
+        };
+
+    static string Val(TextBox t) => t.Text?.Trim() ?? "";
+
+    Button Btn(string label, Action run)
+    {
+        var b = new Button
+        {
+            Content = label,
+            Padding = new(14, 9),
+            CornerRadius = new(7),
+        };
+        b.Click += (_, _) =>
+        {
+            try
+            {
+                run();
+            }
+            catch (Exception ex)
+            {
+                Report(ex);
+            }
+        };
+        return b;
+    }
+
+    void Add(params Control[] controls)
+    {
+        foreach (var c in controls)
+            page.Children.Add(c);
+    }
+
+    public Shell(Store data)
+    {
+        store = data;
+        prefs = store.Open();
+        journal = new(store.PathFor("history.sqlite"));
+        session = new(journal);
+        Title = "Recall  /  League companion";
+        Width = 1080;
+        Height = 765;
+        MinWidth = 860;
+        MinHeight = 590;
+        ApplyTheme();
+        auto.IsChecked = Gate.Enabled = prefs.AutoAccept;
+        auto.IsCheckedChanged += (_, _) =>
+        {
+            Gate.Enabled = prefs.AutoAccept = auto.IsChecked == true;
+            Save();
+        };
+        var brand = Text("R E C A L L", 23);
+        brand.Foreground = mint;
+        nav.Children.Add(brand);
+        nav.Children.Add(status);
+        nav.Children.Add(auto);
+        foreach (
+            var item in new[]
+            {
+                "Overview",
+                "Profiles",
+                "Champion pool",
+                "Mayhem",
+                "Statistics",
+                "Notifications",
+                "Stream & settings",
+            }
+        )
+        {
+            var b = Btn(item, () => Navigate(item));
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            nav.Children.Add(b);
+        }
+        nav.Children.Add(notice);
+        var rail = new Border
+        {
+            Child = new ThemeVariantScope
+            {
+                Child = nav,
+                RequestedThemeVariant = ThemeVariant.Dark,
+            },
+            Background = Brush.Parse("#171F31"),
+            Width = 222,
+        };
+        var root = new DockPanel();
+        DockPanel.SetDock(rail, Dock.Left);
+        root.Children.Add(rail);
+        root.Children.Add(new ScrollViewer { Content = page });
+        Content = root;
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "overlay.html"),
+            store.PathFor("overlay.html"),
+            true
+        );
+        Alerts.WriteOverlay(store, prefs, session);
+        notice.Text = store.Warning;
+        Navigate("Overview");
+        Draw();
+        clock.Tick += (_, _) =>
+        {
+            Draw();
+            if (prefs.Overlay && session.Queued != null)
+                try
+                {
+                    Alerts.WriteOverlay(store, prefs, session);
+                }
+                catch (Exception e)
+                {
+                    Report(e);
+                }
+        };
+        clock.Start();
+    }
+
+    void ApplyTheme()
+    {
+        RequestedThemeVariant = prefs.Light ? ThemeVariant.Light : ThemeVariant.Dark;
+        Background = Brush.Parse(prefs.Light ? "#F4F7FB" : "#0E1421");
+    }
+
+    public void Toggle() => auto.IsChecked = !Gate.Enabled;
+
+    public void Cleanup()
+    {
+        clock.Stop();
+        journal.Dispose();
+        prefs.Overlay = false;
+        Alerts.WriteOverlay(store, prefs, session);
+    }
+
+    public void Report(Exception e)
+    {
+        notice.Text = "Action failed · " + e.GetType().Name;
+        try
+        {
+            File.AppendAllText(
+                store.PathFor("diagnostics.log"),
+                DateTime.UtcNow.ToString("O") + " " + e.GetType().Name + Environment.NewLine
+            );
+        }
+        catch (IOException) { }
+    }
+
+    void Save()
+    {
+        try
+        {
+            store.Save(prefs);
+            notice.Text = "Settings saved";
+            Alerts.WriteOverlay(store, prefs, session);
+            Draw();
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    void Draw()
+    {
+        var f = session.Current;
+        var p = prefs.Select(f);
+        status.Text = f.Phase;
+        phase.Text =
+            f.Phase
+            + (
+                session.Queued != null
+                    ? $"    {session.Elapsed / 60:00}:{session.Elapsed % 60:00}"
+                    : ""
+            );
+        details.Text = string.Join(
+            "   ·   ",
+            new[]
+            {
+                f.Mode,
+                f.Role,
+                f.Champion,
+                prefs.Streamer ? "" : f.Account,
+                prefs.Streamer ? "" : f.Rank,
+            }.Where(x => x != "")
+        );
+        active.Text =
+            (prefs.Streamer ? "Profile hidden" : p.Name)
+            + "\n"
+            + (
+                p.Pool.Count == 0
+                    ? "Add champions in Champion pool"
+                    : string.Join("   →   ", p.Pool.Select(c => c.Champion))
+            )
+            + (p.Bans != "" ? "\nBans   " + p.Bans : "");
+        if (p.Pool.Find(c => c.Champion == f.Champion) is { } pick)
+            active.Text +=
+                "\n"
+                + string.Join(
+                    "  ·  ",
+                    new[] { pick.Runes, pick.Spells, pick.Skin, pick.Build }.Where(x => x != "")
+                );
+        team.Text =
+            f.Team == "" ? "Waiting for picks" : f.Team + "\n" + Catalog.Composition(f.Team);
+        bench.Text =
+            f.Bench == ""
+                ? "No bench available"
+                : string.Join(
+                    "    ",
+                    f.Bench.Split(", ").Select(n => p.Pool.Any(c => c.Champion == n) ? "★ " + n : n)
+                );
+        summary.Text =
+            Session.Score(session.Recent)
+            + "     /     "
+            + session.Recent.Count(x => x.Result == "Dodge")
+            + " dodges";
+    }
+
+    string lastNotice = "";
+
+    public void Refresh(Frame f, string note)
+    {
+        var p = prefs.Select(f);
+        if (session.Current.Phase != f.Phase)
+            lastNotice = "";
+        var events = session.Apply(f).ToList();
+        if (note != "")
+        {
+            notice.Text = note;
+            if (note != lastNotice && f.Phase == "ReadyCheck")
+                events.Add(note);
+            lastNotice = note;
+        }
+        if (note == "Match accepted")
+            events.RemoveAll(x => x.StartsWith("Match found"));
+        foreach (var name in f.Bench.Split(", ").Except(lastBench.Split(", ")))
+            if (p.Pool.Any(x => x.Champion == name))
+                events.Add(name + " is on the bench");
+        lastBench = f.Bench;
+        if (p.Alerts)
+            foreach (var e in events.Distinct())
+                Notify(e);
+        Draw();
+        if (prefs.Overlay)
+            Alerts.WriteOverlay(store, prefs, session);
+    }
+
+    async void Notify(string message)
+    {
+        try
+        {
+            Alerts.Local(prefs, message);
+            if (prefs.Remote)
+                await Alerts.Send(message);
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    public void Navigate(string name)
+    {
+        section = name;
+        foreach (var b in nav.Children.OfType<Button>())
+            b.Background = Brush.Parse(b.Content?.ToString() == name ? "#295450" : "#00171F31");
+        // Detach reusable live labels before changing views.
+        foreach (var t in new[] { phase, details, summary, active, team, bench })
+            if (t.Parent is Panel parent)
+                parent.Children.Remove(t);
+        page.Children.Clear();
+        Add(Text(name, 28));
+        switch (name)
+        {
+            case "Overview":
+                Add(
+                    Card(Text("CLIENT   /   LIVE", 12), phase, details),
+                    Card(Text("THIS SESSION", 12), summary),
+                    Card(Text("ACTIVE PROFILE", 12), active),
+                    Card(Text("YOUR TEAM", 12), team, Text("BENCH", 12), bench),
+                    Text(
+                        "Auto-accept responds to unanswered ready checks across all queues. Pick and ban decisions stay in League.",
+                        13
+                    )
+                );
+                break;
+            case "Profiles":
+                Profiles();
+                break;
+            case "Champion pool":
+                Pool();
+                break;
+            case "Mayhem":
+                Mayhem();
+                break;
+            case "Statistics":
+                Stats();
+                break;
+            default:
+                Settings();
+                break;
+        }
+    }
+
+    CheckBox Check(string title, bool value, Action<bool> set)
+    {
+        var c = new CheckBox { Content = title, IsChecked = value };
+        c.IsCheckedChanged += (_, _) =>
+        {
+            try
+            {
+                set(c.IsChecked == true);
+                Save();
+            }
+            catch (Exception ex)
+            {
+                Report(ex);
+            }
+        };
+        return c;
+    }
+
+    void Profiles()
+    {
+        Add(
+            Check(
+                "Match account, queue and assigned position automatically",
+                prefs.MatchProfile,
+                b => prefs.MatchProfile = b
+            )
+        );
+        var p = Editing;
+        TextBox name = Input("Profile name", p.Name),
+            account = Input("Game name#tag", p.Account),
+            queue = Input("Mode or queue ID", p.Queue),
+            role = Input("Role", p.Role),
+            bans = Input("Bans", p.Bans, 320);
+        var alerts = new CheckBox { Content = "Alerts for this profile", IsChecked = p.Alerts };
+        void Commit(bool copy)
+        {
+            string n = Val(name);
+            if (
+                n == ""
+                || prefs.Profiles.Any(x =>
+                    (x != p || copy) && x.Name.Equals(n, StringComparison.OrdinalIgnoreCase)
+                )
+            )
+            {
+                notice.Text = "Enter a unique profile name";
+                return;
+            }
+            var edit = new Profile(
+                n,
+                Val(account),
+                Val(queue),
+                Val(role),
+                Val(bans),
+                alerts.IsChecked == true
+            )
+            {
+                Pool = [.. p.Pool],
+            };
+            if (copy)
+                prefs.Profiles.Add(edit);
+            else
+                prefs.Profiles[prefs.Profiles.IndexOf(p)] = edit;
+            prefs.Active = n;
+            Save();
+            Navigate(section);
+        }
+        Add(
+            Row(
+                prefs
+                    .Profiles.Select(x => Btn((p == x ? "✓  " : "") + x.Name, () =>
+                        {
+                            prefs.Active = x.Name;
+                            Save();
+                            Navigate(section);
+                        }))
+                    .ToArray()
+            ),
+            Card(
+                Text("Profile details", 19),
+                Text(
+                    "Leave filters empty for any account, mode or role. Example: 420 and BOTTOM.",
+                    13
+                ),
+                Row(
+                    Col(Text("Name"), name),
+                    Col(Text("Riot ID"), account),
+                    Col(Text("Queue"), queue),
+                    Col(Text("Position"), role)
+                ),
+                Row(bans, alerts),
+                Row(
+                    Btn("Save", () => Commit(false)),
+                    Btn("Save as new", () => Commit(true)),
+                    Btn("Remove profile", () =>
+                    {
+                        if (prefs.Profiles.Count <= 1)
+                            return;
+                        prefs.Profiles.Remove(p);
+                        prefs.Active = prefs.Profiles[0].Name;
+                        Save();
+                        Navigate(section);
+                    })
+                )
+            ),
+            Row(
+                Btn("Export profiles", () => Transfer(false)),
+                Btn("Import profiles", () => Transfer(true))
+            ),
+            Text(
+                "Import merges new names only. Export includes Riot IDs and loadouts. Keep this view off stream.",
+                13
+            )
+        );
+    }
+
+    async void Transfer(bool import)
+    {
+        try
+        {
+            if (import)
+            {
+                var file = (
+                    await StorageProvider.OpenFilePickerAsync(new() { AllowMultiple = false })
+                ).FirstOrDefault();
+                if (file == null)
+                    return;
+                using var reader = new StreamReader(await file.OpenReadAsync());
+                var list = Preferences.Parse(await reader.ReadToEndAsync()).Profiles;
+                prefs.Profiles.AddRange(
+                    list.Where(x =>
+                        !prefs.Profiles.Any(y =>
+                            y.Name.Equals(x.Name, StringComparison.OrdinalIgnoreCase)
+                        )
+                    )
+                );
+                Save();
+                Navigate(section);
+            }
+            else
+            {
+                var file = await StorageProvider.SaveFilePickerAsync(
+                    new() { SuggestedFileName = "recall-profiles.json" }
+                );
+                if (file == null)
+                    return;
+                await using var stream = await file.OpenWriteAsync();
+                stream.SetLength(0);
+                await JsonSerializer.SerializeAsync(
+                    stream,
+                    new Preferences { Active = prefs.Active, Profiles = prefs.Profiles },
+                    Preferences.Format
+                );
+            }
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+}

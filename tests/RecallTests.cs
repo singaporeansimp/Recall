@@ -1,0 +1,248 @@
+using System.Text.Json.Nodes;
+using Avalonia;
+using Avalonia.Headless;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Recall;
+using Xunit;
+
+public class RecallTests
+{
+    readonly ReadyGate gate = new();
+    int calls;
+
+    Task<bool> Accept(CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        calls++;
+        return Task.FromResult(true);
+    }
+
+    static Task<(string, string)> Pending(CancellationToken ct) =>
+        Task.FromResult(("InProgress", "None"));
+
+    Task<string> Phase(string name) => gate.Observe(name, Pending, Accept, default);
+
+    [Fact]
+    public async Task DisabledByDefault()
+    {
+        await Phase("ReadyCheck");
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task OncePerReadyCheck()
+    {
+        gate.Enabled = true;
+        await Phase("Matchmaking");
+        await Phase("ReadyCheck");
+        await Phase("ReadyCheck");
+        gate.Enabled = false;
+        gate.Enabled = true;
+        await Phase("ReadyCheck");
+        Assert.Equal(1, calls);
+        await Phase("Matchmaking");
+        await Phase("ReadyCheck");
+        Assert.Equal(2, calls);
+    }
+
+    [Theory]
+    [InlineData("InProgress", "Accepted")]
+    [InlineData("InProgress", "Declined")]
+    [InlineData("Completed", "None")]
+    [InlineData("", "")]
+    public async Task SkipClosedAndAnswered(string state, string response)
+    {
+        gate.Enabled = true;
+        await gate.Observe("ReadyCheck", _ => Task.FromResult((state, response)), Accept, default);
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task ToggleDuringRead()
+    {
+        var pending = new TaskCompletionSource<(string, string)>();
+        gate.Enabled = true;
+        var first = gate.Observe("ReadyCheck", _ => pending.Task, Accept, default);
+        await Phase("ReadyCheck");
+        gate.Enabled = false;
+        pending.SetResult(("InProgress", "None"));
+        await first;
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task BoundedRetry()
+    {
+        gate.Enabled = true;
+        for (int i = 0; i < 8; i++)
+            await gate.Observe(
+                "ReadyCheck",
+                Pending,
+                _ =>
+                {
+                    calls++;
+                    return Task.FromResult(false);
+                },
+                default
+            );
+        Assert.Equal(3, calls);
+    }
+
+    [Fact]
+    public void DecodeAnonymousDraft()
+    {
+        var s = JsonNode.Parse(
+            """{"phase":"ChampSelect","gameData":{"queue":{"id":420,"gameMode":"CLASSIC"}}}"""
+        );
+        var draft = JsonNode.Parse(
+            """{"localPlayerCellId":3,"myTeam":[{"cellId":3,"championId":222,"assignedPosition":"bottom"}],"benchChampions":[{"championId":51}]}"""
+        );
+        var f = MonitorService.Decode(s, draft, "me");
+        Assert.Equal("Jinx", f.Champion);
+        Assert.Equal("Caitlyn", f.Bench);
+        var p = new Preferences();
+        p.Profiles.Add(new("Bot", "me", "420", "BOTTOM"));
+        Assert.Equal("Bot", p.Select(f).Name);
+        Assert.Equal("Default", p.Select(f with { Account = "other" }).Name);
+    }
+
+    [Fact]
+    public void Migration()
+    {
+        var p = Preferences.Legacy(
+            "champName:Jinx,champBackupName:Caitlyn,spell1Name:Flash,autoAcceptOn:True"
+        );
+        Assert.Equal(2, p.Select(new()).Pool.Count);
+        Assert.False(p.AutoAccept);
+    }
+
+    [Fact]
+    public void SettingsRestore()
+    {
+        using var dir = new Temp();
+        var store = new Store(dir.Path);
+        var p = store.Open();
+        p.Profiles.Add(new("a,b:c"));
+        p.AutoAccept = true;
+        store.Save(p);
+        store.Save(p);
+        File.WriteAllText(store.PathFor("settings.json"), "{");
+        var fixedPrefs = store.Open();
+        Assert.False(fixedPrefs.AutoAccept);
+        Assert.Equal("a,b:c", fixedPrefs.Profiles.Last().Name);
+    }
+
+    [Fact]
+    public void GameDedup()
+    {
+        using var db = new Journal(":memory:");
+        var session = new Session(db);
+        session.Apply(new("ChampSelect", Champion: "Jinx", Game: "1"));
+        session.Apply(new("Matchmaking"));
+        session.Apply(new("EndOfGame", Game: "2", Result: "Win"));
+        session.Apply(new("EndOfGame", Game: "2", Result: "Win"));
+        Assert.Equal(2, db.Read().Count);
+        Assert.Equal("Dodge", db.Read().Last().Result);
+    }
+
+    [Fact]
+    public void AllScreens()
+    {
+        AppBuilder
+            .Configure<App>()
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions())
+            .SetupWithoutStarting();
+        using var dir = new Temp();
+        var store = new Store(dir.Path);
+        var shell = new Shell(store);
+        shell.Show();
+        shell.Toggle();
+        Assert.True(shell.Gate.Enabled);
+        foreach (
+            var name in new[]
+            {
+                "Profiles",
+                "Champion pool",
+                "Mayhem",
+                "Statistics",
+                "Notifications",
+                "Stream & settings",
+                "Overview",
+            }
+        )
+        {
+            shell.Navigate(name);
+            shell.UpdateLayout();
+        }
+        shell.Refresh(new("ChampSelect", Account: "private#123", Bench: "Jinx"), "");
+        Assert.DoesNotContain("private", File.ReadAllText(store.PathFor("status.js")));
+        shell.Cleanup();
+        shell.Close();
+    }
+
+    class Fake : HttpMessageHandler
+    {
+        public readonly List<string> Requests = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken ct
+        )
+        {
+            Assert.Equal("127.0.0.1", request.RequestUri.Host);
+            Assert.Equal("Basic", request.Headers.Authorization.Scheme);
+            Requests.Add(request.Method + " " + request.RequestUri.AbsolutePath);
+            var body =
+                request.Method == HttpMethod.Get
+                    ? """{"state":"InProgress","playerResponse":"None"}"""
+                    : "";
+            return Task.FromResult(
+                new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+                {
+                    Content = new StringContent(body),
+                }
+            );
+        }
+    }
+
+    [Fact]
+    public async Task ReadyRequestSequence()
+    {
+        var transport = new Fake();
+        using var client = new League("LeagueClient:12:1234:fake:https", transport);
+        gate.Enabled = true;
+        for (int i = 0; i < 3; i++)
+            await gate.Observe("ReadyCheck", client.Check, client.Accept, default);
+        Assert.Equal(
+            new[]
+            {
+                "GET /lol-matchmaking/v1/ready-check",
+                "POST /lol-matchmaking/v1/ready-check/accept",
+            },
+            transport.Requests
+        );
+        gate.Reset();
+        await gate.Observe("ReadyCheck", client.Check, client.Accept, default);
+        Assert.Equal(4, transport.Requests.Count);
+    }
+
+    [Fact]
+    public async Task HostStartsAndStops()
+    {
+        var builder = Host.CreateEmptyApplicationBuilder(new());
+        builder.Services.AddSingleton(gate);
+        builder.Services.AddSingleton<Action<Frame, string>>((_, _) => { });
+        builder.Services.AddHostedService<MonitorService>();
+        using var host = builder.Build();
+        await host.StartAsync();
+        await host.StopAsync(TimeSpan.FromSeconds(5));
+    }
+
+    class Temp : IDisposable
+    {
+        public string Path = Directory.CreateTempSubdirectory().FullName;
+
+        public void Dispose() => Directory.Delete(Path, true);
+    }
+}
