@@ -266,13 +266,10 @@ public partial class Shell : Window
                     "  ·  ",
                     new[]
                     {
-                        pick.Variant,
                         pick.Runes,
                         pick.D + pick.F == 0
                             ? pick.Spells
                             : L.Spell(pick.D) + " / " + L.Spell(pick.F),
-                        L.Game("skin", pick.SkinId, pick.Skin),
-                        pick.Build,
                     }.Where(x => x != "")
                 );
         if (section == "Overview")
@@ -511,6 +508,7 @@ public partial class Shell : Window
                 Pool = [.. p.Pool],
                 Positions = p.Copy().Positions,
                 RoleBans = p.Copy().RoleBans,
+                PrioritySlots = p.Copy().PrioritySlots,
             };
             if (copy)
                 prefs.Profiles.Add(edit);

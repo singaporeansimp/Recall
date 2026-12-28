@@ -179,23 +179,16 @@ public partial class Shell
                 : actual <= 0 ? L.T("Unknown")
                 : actual == wanted ? L.T("Matches")
                 : L.T("Review");
-            var data = Reference.Current;
             draftPanel.Children.Insert(
                 0,
                 Card(
-                    Text(L.Hero(c.Champion) + "   /   " + c.Variant, 19),
-                    Text(c.Conditions),
+                    Text(L.Hero(c.Champion), 19),
                     Text(
                         $"{L.T("Rune page")}   {c.Runes}   ·   {Match(c.RuneId, f.Gear?.Current ?? 0)}"
                     ),
                     Text(
                         $"D   {L.Spell(c.D)}   ·   {Match(c.D, d.D)}      F   {L.Spell(c.F)}   ·   {Match(c.F, d.F)}"
-                    ),
-                    Text(
-                        $"{L.T("Skin")}   {L.Game("skin", c.SkinId, c.Skin)}   ·   {Match(c.SkinId, d.Skin)}"
-                    ),
-                    Text(Ordered((c.Items ?? []).Select(L.Item).ToArray())),
-                    Text(c.Build)
+                    )
                 )
             );
         }
@@ -252,7 +245,10 @@ public partial class Shell
                         if (g == grade)
                             return;
                         if (entry == null)
+                        {
+                            Editing.PrioritySlots.TryAdd(editRole, Editing.Choices(editRole));
                             pool.Add(new(hero, Tier: g, ChampionId: Reference.Id(hero)));
+                        }
                         else
                             for (int i = 0; i < pool.Count; i++)
                                 if (pool[i].Champion == hero)

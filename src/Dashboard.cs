@@ -104,12 +104,12 @@ public partial class Shell
         }
         Group("PLAY");
         Link("Overview", "M2 11L12 2 22 11V22H15V14H9V22H2Z");
+        Link("Champion pool", "M1 2L12 5 23 2V11Q22 18 12 24Q2 18 1 11Z M12 8L5 6V11L12 20Z");
         Link("Ready checks", "M1 12L4 9 10 15 20 4 23 7 10 21Z");
         Link("Live draft", "M0 0L6 2 22 19 19 22 2 6Z M24 0L18 2 2 19 5 22 22 6Z");
         Link("Mayhem", "M14 0L2 14H10L7 24 22 9H13Z");
         Group("COLLECTION");
         Link("Profiles", "M12 0A5 5 0 1 0 12.1 0 M1 23Q1 12 12 12Q23 12 23 23Z");
-        Link("Champion pool", "M1 2L12 5 23 2V11Q22 18 12 24Q2 18 1 11Z M12 8L5 6V11L12 20Z");
         Link("Tier list", "M0 6L12 0 24 6 12 12Z M0 11L12 17 24 11V15L12 21 0 15Z");
         Link("Statistics", "M0 22V13H6V22Z M9 22V2H15V22Z M18 22V8H24V22Z");
         Group("SYSTEM");

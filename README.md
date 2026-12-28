@@ -13,7 +13,7 @@
 Choose **System**, **English**, **Português (Brasil)**, **简体中文** or **Español** at the bottom of the sidebar. Scroll down in a short window. System follows the Windows display language at launch and defaults to English on unsupported systems. Save unfinished edits before switching. The view reloads immediately and Recall remembers the choice on this computer.
 
 - **Play** groups Overview, ready checks, live draft and Mayhem. Use the sidebar switch to arm or pause auto-accept from any page. The dashboard shows the live profile and reveals team and bench information when available.
-- **Collection** groups profiles, champion pools, tiers and statistics. Choose a role tab, open **Browse champions** and select a portrait. Search accepts English and localized champion names. Initials appear while portraits load or when offline.
+- **Champion pool** is directly under Overview. Select a role, then click any champion or ban slot to search by English or localized name. Changes save immediately.
 - **System** groups notifications, streaming, desktop options and diagnostics. Expand **Event sounds** to configure individual alerts or **Desktop** for shortcuts, scaling and window behavior.
 
 The interface, tray, event messages and OBS status follow the selected language. Recall bundles translated game labels for champions, items, spells, skins and augments. Newly added content falls back to English until a matching translation is available. Profile names, variant names, notes, client rune pages and existing saved reminders stay as written. Profile exports keep the same IDs across languages.
@@ -70,24 +70,13 @@ All filled profile filters must match. Account specificity takes precedence over
 
 ## Champion pool fields
 
-**No SKUs required.** Choose a portrait or use the champion dropdown. Expand **Skin** for the gallery and **Build & augments** for items, augment combinations and notes. Plain-text reminders imported from 0.1 remain readable. Reselect structured values for live comparisons.
+1. Select **Top**, **Jungle**, **Mid**, **ADC** or **Support**. The role tab you edit has no effect on which role League assigns.
+2. Click **1st choice**, **2nd choice** or **3rd choice** and search for a champion. Selecting one already in a different slot swaps the two. Choose **Remove** to clear a slot.
+3. Set the **D** and **F** summoner spells on each card. The two spells must differ. Choose **—** to clear a preference.
+4. Choose each champion’s **Rune page** by name. If no pages appear, sign in to League and reopen Champion pool.
+5. Set **Primary ban** and **Backup ban** below the cards. They apply to the whole role.
 
-| Control | Example | Instructions |
-| --- | --- | --- |
-| Ban priority | Draven → Samira | Select each champion and choose **Add ban** in priority order. **Undo last** removes the last addition. |
-| Champion | Jinx | Filter by name, check the dropdown and select the champion. |
-| Variant | Crit | Give a setup a name. Saving another name creates another setup. Saving the same name updates it. |
-| When to use | Front-to-back fights | Optional situational reminder. |
-| Tier | S | Personal rating. Drag the priority handle or use arrows to reorder separately. |
-| Rune page | Your saved Jinx page | Choose from pages reported by League. If empty, reopen the editor after connecting in lobby. |
-| D / F | Flash / Barrier | Choose different spells. A slot can have no preference. Check legality in League. |
-| Preferred skin | Star Guardian Jinx | Choose a skin in the gallery. The client supplies ownership when available. Base and previously saved skins can appear without ownership confirmation. |
-| Find item | Infinity Edge | Filter, select and click **Add** for each item in order, up to six. Click a selected item to remove it. |
-| Build notes | Prioritise armour penetration into tanks | Optional purchase or strategy reminder. |
-| Find augment | Tap Dancer, then Firebrand | Add effects you want to remember. Click the name to remove one. |
-| Augment notes | Try together on attack speed builds | Free text for interactions or alternatives. |
-
-Choose **Save champion** before changing tabs or profiles. The first variant of each champion in priority order is the live default. Drag a different setup above it to change the default. **Remove** removes that variant only.
+Every change saves immediately. You can set up both ranked roles in the default profile. When League assigns a role, Recall displays that role’s picks and bans in Live draft. Empty pick and ban lists inherit from **Fallback** independently. Existing pools start with the first three distinct champions and the first two bans. Extra champions and variants remain stored. Replacing a champion keeps its saved setup available if you select it again.
 
 ## Ready checks
 
@@ -102,11 +91,11 @@ The sidebar shows the last observed state. A successful request means the local 
 
 ## Live draft
 
-Open **Live draft** or allow automatic switching from Overview under **Ready checks**. The dashboard shows the current action, countdown, assigned position, pick order, allies, revealed opponents, bans and availability. **Unconfirmed** means no usable pickable list was received. The checklist compares the first saved variant against reported D/F slots, current rune page and skin. **Unknown** means Recall could not verify that field. Make changes yourself in League. The display can lag the client.
+Open **Live draft** or allow automatic switching from Overview under **Ready checks**. The dashboard shows the current action, countdown, assigned position, pick order, allies, revealed opponents, bans and availability. **Unconfirmed** means no usable pickable list was received. The checklist compares your selected champion’s D/F slots and rune page with the client. **Unknown** means Recall could not verify that field. Make changes yourself in League. The display can lag the client.
 
 ## Mayhem
 
-In **Tier list**, select the editing tab and drag portraits between tiers or use the grade menu. Grading a new champion adds it to that pool. Ratings apply to every variant for that champion in the tab. Existing pool entries remain favourites even at a low tier. Overview stars favourites on the bench.
+In **Tier list**, select the editing tab and drag portraits between tiers or use the grade menu. Rating a champion leaves the three priority slots unchanged. Ratings apply to every variant for that champion in the tab. Your three choices remain favourites at any tier. Overview stars favourites on the bench.
 
 In **Mayhem**, select a champion, filter by rarity and search effect text. The bundled catalogue has 226 named effects. The guide, class keyword matches and saved combinations are prompts for exploration. They do not validate patch legality, calculate interactions or estimate a win rate. An ellipsis means the game supplies a dynamic value. Icons load on demand. The team estimate on Overview counts primary marksmen as physical and primary mages as magic, with other classes unclassified.
 

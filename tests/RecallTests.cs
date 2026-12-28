@@ -173,6 +173,47 @@ public class RecallTests
     }
 
     [Fact]
+    public void RankedRolesKeepIndependentPicksSpellsPagesAndBans()
+    {
+        var p = new Profile("Ranked");
+        p.For("BOTTOM", true).Add(new("Ashe", RuneId: 111, D: 4, F: 7));
+        p.For("UTILITY", true).Add(new("Ashe", RuneId: 222, D: 3, F: 4));
+        p.Assign("BOTTOM", 1, "Jinx");
+        p.Assign("BOTTOM", 2, "Caitlyn");
+        p.Assign("BOTTOM", 0, "Draven", true);
+        p.Assign("BOTTOM", 1, "Samira", true);
+        p.Assign("UTILITY", 0, "Blitzcrank", true);
+        p.Assign("BOTTOM", 2, "Ashe");
+        var saved = p.Copy();
+        var adc = saved.Live("bottom");
+        Assert.Equal(new[] { "Caitlyn", "Jinx", "Ashe" }, adc.Pool.Select(c => c.Champion));
+        Assert.Equal((111L, 4, 7), (adc.Pool[2].RuneId, adc.Pool[2].D, adc.Pool[2].F));
+        Assert.Equal("Draven → Samira", adc.Bans);
+        var support = saved.Live("utility");
+        var pick = Assert.Single(support.Pool);
+        Assert.Equal((222L, 3, 4), (pick.RuneId, pick.D, pick.F));
+        Assert.Equal("Blitzcrank", support.Bans);
+    }
+
+    [Fact]
+    public void LegacyPoolKeepsExtrasAndSlotHoles()
+    {
+        var p = new Profile("Test");
+        p.Pool.Add(new("Ashe"));
+        p.RoleBans[""] = ["Zed"];
+        p.Positions["MIDDLE"] = [new("Ahri"), new("Ahri", Variant: "Alt"),
+            new("Lux"), new("Brand"), new("Vex")];
+        Assert.Equal(new[] { "Ahri", "Lux", "Brand" }, p.Choices("MIDDLE"));
+        p.Assign("MIDDLE", 1, "");
+        Assert.Equal(new[] { "Ahri", "", "Brand" }, p.Copy().Choices("MIDDLE"));
+        Assert.Equal(5, p.Positions["MIDDLE"].Count);
+        Assert.Equal("Zed", p.Live("middle").Bans);
+        p.Assign("JUNGLE", 0, "Lee Sin", true);
+        Assert.Equal("Ashe", Assert.Single(p.Live("jungle").Pool).Champion);
+        Assert.Equal("Lee Sin", p.Live("jungle").Bans);
+    }
+
+    [Fact]
     public void AllScreens()
     {
         AppBuilder

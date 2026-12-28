@@ -61,7 +61,7 @@ public static class L
     public static string Hero(string s) =>
         game.Count == 0 ? s : Game("champion", Reference.Id(s), s);
 
-    public static string Team(string s) => string.Join(", ", s.Split(", ").Select(Hero));
+    public static string Team(string s) => string.Join(" → ", s.Split(" → ").Select(part => string.Join(", ", part.Split(", ").Select(Hero))));
 
     public static string Aug(string s) =>
         Reference.Current.Effects.TryGetValue(s, out var e) ? Game("augment", e.Id, s) : s;

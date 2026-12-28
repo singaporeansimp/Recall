@@ -49,14 +49,56 @@ public record Profile(
         return list.Count == 0 && !create ? Pool : list;
     }
 
+    // A slot points to the first saved setup for a champion. Other variants stay intact.
+    public Dictionary<string, string[]> PrioritySlots { get; init; } = new();
+
+    public string[] Choices(string role)
+    {
+        string key = role.ToUpperInvariant();
+        if (PrioritySlots.TryGetValue(key, out var saved))
+            return [.. saved];
+        var list = key == "" ? Pool : Positions.GetValueOrDefault(key);
+        return (list ?? []).Select(x => x.Champion).Distinct()
+            .Concat(["", "", ""]).Take(3).ToArray();
+    }
+
+    public string[] BanSlots(string role) =>
+        (RoleBans.GetValueOrDefault(role.ToUpperInvariant()) ?? [])
+            .Concat(["", ""]).Take(2).ToArray();
+
+    public void Assign(string role, int index, string name, bool ban = false)
+    {
+        var key = role.ToUpperInvariant();
+        var slots = ban ? BanSlots(key) : Choices(key);
+        int previous = Array.IndexOf(slots, name);
+        if (name != "" && previous >= 0)
+            slots[previous] = slots[index];
+        slots[index] = name;
+        if (ban)
+            RoleBans[key] = slots;
+        else
+        {
+            var list = For(key, true);
+            if (name != "" && !list.Any(c => c.Champion == name))
+                list.Add(new(name, ChampionId: Reference.Id(name)));
+            PrioritySlots[key] = slots;
+        }
+    }
+
     public Profile Live(string role)
     {
-        var picks = For(role).DistinctBy(c => c.Champion).ToList();
-        var bans = RoleBans.GetValueOrDefault(role.ToUpperInvariant());
+        var names = Choices(role);
+        var key = names.All(string.IsNullOrEmpty) ? "" : role;
+        var list = For(key);
+        var picks = Choices(key).Select(n => list.Find(c => c.Champion == n))
+            .OfType<Loadout>().DistinctBy(c => c.Champion).ToList();
+        var bans = BanSlots(role);
+        if (bans.All(string.IsNullOrEmpty))
+            bans = BanSlots("");
         return this with
         {
             Pool = picks,
-            Bans = bans is { Length: > 0 } ? string.Join(" → ", bans) : Bans,
+            Bans = bans.Any(n => n != "") ? string.Join(" → ", bans.Where(n => n != "")) : Bans,
         };
     }
 
@@ -144,7 +186,9 @@ public class Preferences
                 || x.Account == null
                 || x.Positions == null
                 || x.RoleBans == null
-                || x.RoleBans.Values.Any(b => b == null)
+                || x.RoleBans.Values.Any(b => b == null || b.Any(n => n == null))
+                || x.PrioritySlots == null
+                || x.PrioritySlots.Values.Any(v => v == null || v.Length != 3 || v.Any(n => n == null))
                 || x.Positions.Values.Append(x.Pool)
                     .Any(list =>
                         list == null
