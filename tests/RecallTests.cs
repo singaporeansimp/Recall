@@ -1,3 +1,5 @@
+using Avalonia.VisualTree;
+using Avalonia.Controls;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Headless;
@@ -214,6 +216,55 @@ public class RecallTests
     }
 
     [Fact]
+    public void SpellVariantsCannotOccupyBothSlots()
+    {
+        Assert.False(SpellChoices.Allowed(4, 2202));
+        Assert.False(SpellChoices.Allowed(74, 4));
+        Assert.False(SpellChoices.Allowed(32, 39));
+        Assert.True(SpellChoices.Allowed(0, 0));
+        Assert.True(SpellChoices.Allowed(4, 14));
+    }
+
+    static void ExerciseSpells(Shell shell, Store store)
+    {
+        var ids = SpellChoices.Options(Reference.Current).ToArray();
+        Assert.Equal(12, ids.Length);
+        Assert.Equal(ids.Length, ids.Select(L.Spell).Distinct().Count());
+        Assert.DoesNotContain(54, ids);
+        Assert.DoesNotContain(74, ids);
+
+        StackPanel Open(string key)
+        {
+            var slot = shell.GetVisualDescendants().OfType<Button>()
+                .Single(b => b.Name == "Spell" + key + "0");
+            Assert.True(slot.IsEnabled);
+            slot.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            shell.UpdateLayout();
+            var flyout = Assert.IsType<Flyout>(
+                Avalonia.Controls.Primitives.FlyoutBase.GetAttachedFlyout(slot)
+            );
+            return Assert.IsType<StackPanel>(flyout.Content);
+        }
+
+        static Button Find(StackPanel panel, int id) =>
+            panel.Children.OfType<Grid>().SelectMany(row => row.Children)
+                .OfType<Button>().Single(b => Equals(b.Tag, id));
+
+        static void Click(Button b) =>
+            b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+        var d = Open("D");
+        Click(Find(d, 4));
+        var f = Open("F");
+        Assert.False(Find(f, 4).IsEnabled);
+        Click(Find(f, 2201));
+        var saved = store.Open().Profiles.First().Live("TOP").Pool.First();
+        Assert.Equal((4, 2201), (saved.D, saved.F));
+        Click(Assert.IsType<Button>(Open("F").Children.Last()));
+        Assert.Equal(0, store.Open().Profiles.First().Live("TOP").Pool.First().F);
+    }
+
+    [Fact]
     public void AllScreens()
     {
         AppBuilder
@@ -222,6 +273,9 @@ public class RecallTests
             .SetupWithoutStarting();
         using var dir = new Temp();
         var store = new Store(dir.Path);
+        var settings = new Preferences();
+        settings.Profiles.First().Assign("TOP", 0, "Ahri");
+        store.Save(settings);
         var shell = new Shell(store);
         shell.Show();
         shell.Toggle();
@@ -259,6 +313,8 @@ public class RecallTests
             {
                 shell.Navigate(name);
                 shell.UpdateLayout();
+                if (name == "Champion pool")
+                    ExerciseSpells(shell, store);
             }
         }
         shell.Refresh(new("ChampSelect", Account: "private#123", Bench: "Jinx"), "");

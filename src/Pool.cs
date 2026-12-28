@@ -209,57 +209,102 @@ public partial class Shell
             }
             Control Spell(bool first)
             {
-                int id = first ? setup.D : setup.F;
-                var box = Choice(
-                    data.Spells.Keys.OrderBy(L.Spell).Prepend(0).Select(n => n.ToString()),
-                    id.ToString(), label: k => k == "0" ? "—" : L.Spell(int.Parse(k))
-                );
+                int Current() => first ? setup.D : setup.F;
+                int Other() => first ? setup.F : setup.D;
+                var key = first ? "D" : "F";
+                var flyout = new Flyout();
                 var icon = new Grid { Width = 28, Height = 28 };
-                void ShowIcon(int value)
-                {
-                    icon.Children.Clear();
-                    if (data.Spells.TryGetValue(value, out var spell))
-                        icon.Children.Add(Art(Cdn("spell/" + spell[1]), 28));
-                }
-                ShowIcon(id);
-                box.Width = double.NaN;
-                box.HorizontalAlignment = HorizontalAlignment.Stretch;
-                box.IsEnabled = champion != "";
-                box.SelectionChanged += (_, _) =>
-                {
-                    if (!int.TryParse(Chosen(box), out var value) || value == id)
-                        return;
-                    int d = first ? value : setup.D;
-                    int f = first ? setup.F : value;
-                    if (d != 0 && d == f)
-                    {
-                        box.SelectedItem = id.ToString();
-                        return;
-                    }
-                    id = value;
-                    ShowIcon(value);
-                    Update(setup with
-                    {
-                        D = d, F = f,
-                        Spells = d + f == 0 ? "" : data.Spell(d) + " / " + data.Spell(f),
-                    });
-                };
-                var label = Text(first ? "D" : "F", 14);
+                var caption = Text("", 13);
+                caption.VerticalAlignment = VerticalAlignment.Center;
+                Button button = null!;
+                button = Btn("", Open);
+                button.Name = $"Spell{key}{i}";
+                button.HorizontalAlignment = HorizontalAlignment.Stretch;
+                button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+                button.Padding = new(6, 4);
+                button.IsEnabled = champion != "";
+                var label = Text(key, 14);
                 label.VerticalAlignment = VerticalAlignment.Center;
                 Grid.SetColumn(icon, 1);
-                Grid.SetColumn(box, 2);
-                return new Grid
+                Grid.SetColumn(caption, 2);
+                button.Content = new Grid
                 {
                     ColumnDefinitions = new("15,28,*"),
                     ColumnSpacing = 6,
-                    Children = { label, icon, box },
+                    Children = { label, icon, caption },
                 };
+                Avalonia.Controls.Primitives.FlyoutBase.SetAttachedFlyout(button, flyout);
+
+                Control Picture(int id)
+                {
+                    if (data.Spells.TryGetValue(id, out var info) && info.Length > 1)
+                        return Art(Cdn("spell/" + info[1]), 28);
+                    return Text("+", 18);
+                }
+
+                void Render()
+                {
+                    var id = SpellChoices.Canonical(Current());
+                    icon.Children.Clear();
+                    icon.Children.Add(Picture(id));
+                    caption.Text = id == 0 ? "—" : L.Spell(id);
+                }
+
+                void Choose(int value)
+                {
+                    flyout.Hide();
+                    if (value == Current() || !SpellChoices.Allowed(value, Other()))
+                        return;
+                    int d = first ? value : setup.D;
+                    int f = first ? setup.F : value;
+                    Update(setup with
+                    {
+                        D = d,
+                        F = f,
+                        Spells = d + f == 0 ? "" : data.Spell(d) + " / " + data.Spell(f),
+                    });
+                    Render();
+                }
+
+                Button Option(int id)
+                {
+                    var option = Btn("", () => Choose(id));
+                    option.Tag = id;
+                    option.IsEnabled = SpellChoices.Allowed(id, Other());
+                    option.Padding = new(4);
+                    option.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    option.HorizontalContentAlignment = HorizontalAlignment.Center;
+                    if (id == SpellChoices.Canonical(Current()))
+                        option.BorderBrush = mint;
+                    var text = Text(L.Spell(id), 13);
+                    text.TextAlignment = TextAlignment.Center;
+                    option.Content = Col(Picture(id), text);
+                    return option;
+                }
+
+                void Open()
+                {
+                    var panel = Col();
+                    panel.Width = 354;
+                    foreach (var row in SpellChoices.Options(data).Chunk(3))
+                        panel.Children.Add(Columns(row.Select(Option).ToArray()));
+                    var clear = Btn(L.T("No preference"), () => Choose(0));
+                    clear.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    clear.HorizontalContentAlignment = HorizontalAlignment.Center;
+                    panel.Children.Add(clear);
+                    flyout.Content = panel;
+                    flyout.ShowAt(button);
+                }
+
+                Render();
+                return button;
             }
 
             var rune = Choice(
                 pages.Keys.Prepend(0L).Select(n => n.ToString()),
                 setup.RuneId.ToString(),
-                label: k => k == "0" ? "—" : pages.GetValueOrDefault(long.Parse(k), setup.Runes)
+                label: k => long.TryParse(k, out var page) && page != 0
+                    ? pages.GetValueOrDefault(page, setup.Runes) : "—"
             );
             rune.Width = double.NaN;
             rune.HorizontalAlignment = HorizontalAlignment.Stretch;

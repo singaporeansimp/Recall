@@ -72,7 +72,7 @@ All filled profile filters must match. Account specificity takes precedence over
 
 1. Select **Top**, **Jungle**, **Mid**, **ADC** or **Support**. The role tab you edit has no effect on which role League assigns.
 2. Click **1st choice**, **2nd choice** or **3rd choice** and search for a champion. Selecting one already in a different slot swaps the two. Choose **Remove** to clear a slot.
-3. Set the **D** and **F** summoner spells on each card. The two spells must differ. Choose **—** to clear a preference.
+3. Set the **D** and **F** summoner spells on each card. Click a slot to see the spell icons together. The spell in the other slot is disabled. Choose **No preference** to clear a slot.
 4. Choose each champion’s **Rune page** by name. If no pages appear, sign in to League and reopen Champion pool.
 5. Set **Primary ban** and **Backup ban** below the cards. They apply to the whole role.
 

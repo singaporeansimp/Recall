@@ -187,7 +187,7 @@ public partial class Shell
                         $"{L.T("Rune page")}   {c.Runes}   ·   {Match(c.RuneId, f.Gear?.Current ?? 0)}"
                     ),
                     Text(
-                        $"D   {L.Spell(c.D)}   ·   {Match(c.D, d.D)}      F   {L.Spell(c.F)}   ·   {Match(c.F, d.F)}"
+                        $"D   {L.Spell(c.D)}   ·   {Match(SpellChoices.Canonical(c.D), SpellChoices.Canonical(d.D))}      F   {L.Spell(c.F)}   ·   {Match(SpellChoices.Canonical(c.F), SpellChoices.Canonical(d.F))}"
                     )
                 )
             );
